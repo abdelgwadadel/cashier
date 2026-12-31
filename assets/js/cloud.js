@@ -153,6 +153,7 @@
       var items = (doc.items || []).map(function (it, i) {
         return { id: it.id, tenant_token: tenant, category_id: it.cat || null, name: it.name,
           description: it.desc || '', price: Number(it.price) || 0, stock: Number(it.stock) || 0,
+          cost: Number(it.cost) || 0,
           image: it.img || null, active: it.hidden ? false : true, sort: i };
       });
       var staff = (doc.users || []).map(function (u) {
@@ -182,9 +183,14 @@
         var st = (r[0] && r[0][0] && r[0][0].doc) || null;
         if (!st) return null;
         st.categories = (r[1] || []).map(function (c) { return { id: c.id, name: c.name }; });
+        /* تكلفة الخام بتتحفظ جوه نسخة الحالة (doc) — بنلمّها هنا لو الجدول مالوش العمود */
+        var docItems = {};
+        (st.items || []).forEach(function (i) { if (i && i.id) docItems[i.id] = i; });
         st.items = (r[2] || []).map(function (i) {
+          var d = docItems[i.id] || {};
           return { id: i.id, cat: i.category_id || '', name: i.name, desc: i.description || '',
-            price: Number(i.price), stock: Number(i.stock), img: i.image || '', hidden: !i.active };
+            price: Number(i.price), stock: Number(i.stock), cost: Number(i.cost || d.cost || 0),
+            img: i.image || d.img || '', hidden: !i.active };
         });
         st.users = (r[3] || []).map(function (u) {
           return { id: u.id, username: u.username, name: u.name, role: u.role, salt: u.salt, pass: u.pass, active: u.active };

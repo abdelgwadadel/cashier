@@ -40,10 +40,14 @@
       settings: {
         name: s.name, tagline: s.tagline, phone: s.phone, address: s.address, currency: s.currency,
         taxRate: s.taxRate, serviceRate: s.serviceRate, logo: s.logo, tables: s.tables,
-        receiptNote: s.receiptNote, trial: s.trial || null, demo: false
+        receiptNote: s.receiptNote, trial: s.trial || null, demo: false,
+        costs: s.costs || null, ownerPin: s.ownerPin || null
       },
       categories: db.categories, items: db.items, users: db.users,
-      orders: db.orders.slice(0, 80).map(compactOrder), seq: db.seq
+      orders: db.orders.slice(0, 80).map(compactOrder), seq: db.seq,
+      /* نسخة المالك والتشغيل: الشفتات، الهالك، حركة المخزون */
+      shifts: (db.shifts || []).slice(-300), waste: (db.waste || []).slice(-800),
+      stockMoves: (db.stockMoves || []).slice(-800)
     };
   }
 
@@ -59,6 +63,15 @@
     if (isMenu || applying) return;
     clearTimeout(pubTimer);
     pubTimer = setTimeout(publishState, 1500);
+  }
+
+  function unionById(local, incoming, sortKey) {
+    if (!incoming || !incoming.length) return local;
+    var seen = {};
+    (local || []).forEach(function (x) { seen[x.id] = 1; });
+    incoming.forEach(function (x) { if (x && x.id && !seen[x.id]) { local.push(x); seen[x.id] = 1; } });
+    if (sortKey) local.sort(function (a, b) { return (b[sortKey] || 0) - (a[sortKey] || 0); });
+    return local;
   }
 
   function applyDoc(doc) {
@@ -77,6 +90,9 @@
           db.orders.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
         }
         if (typeof doc.seq === 'number') db.seq = Math.max(Number(db.seq) || 0, doc.seq);
+        db.shifts = unionById(db.shifts || [], doc.shifts, 'openedAt');
+        db.waste = unionById(db.waste || [], doc.waste, 'at');
+        db.stockMoves = unionById(db.stockMoves || [], doc.stockMoves, 'at');
       });
     } finally { applying = false; }
     return true;
@@ -108,6 +124,9 @@
           db.orders.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
         }
         if (typeof snap.seq === 'number') db.seq = Math.max(Number(db.seq) || 0, snap.seq);
+        db.shifts = unionById(db.shifts || [], snap.shifts, 'openedAt');
+        db.waste = unionById(db.waste || [], snap.waste, 'at');
+        db.stockMoves = unionById(db.stockMoves || [], snap.stockMoves, 'at');
       });
     } finally { applying = false; }
     return true;
