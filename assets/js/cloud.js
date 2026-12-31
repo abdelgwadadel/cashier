@@ -1,10 +1,11 @@
-/* cloud.js — المزامنة بين الأجهزة (نسخة التجربة) عبر MQTT عام
-   كل مطعم ليه مساحة أسماء خاصة: posv1/<tenant>/state (نسخة كاملة محفوظة retain)
-   و posv1/<tenant>/ev (أحداث: طلب جديد، تغيير حالة).
-   البيانات الأساسية بتتخزن على جهاز الكاشير، والقناة مواصلات بين الأجهزة. */
+/* cloud.js — المزامنة بين الأجهزة على الباك إند الحقيقي (Supabase / Postgres)
+   كل مطعم ليه توكن خاص. القراءة والكتابة محمية بـ RLS على السيرفر:
+   أي طلب لازم يبعت هيدر x-tenant-token ويطابق صف المطعم.
+   - pos_state: نسخة كاملة من حالة المطعم (JSONB) — صف واحد لكل مطعم.
+   - pos_events: الأحداث (طلب جديد / تحديث حالة) كصفوف، والكاشير بيسحبها كل ٣ ثواني. */
 (function (global) {
-  var BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
-  var NS = 'posv1';
+  var SB_URL = 'https://njvpatlxssmkxgwrqiby.supabase.co';
+  var SB_KEY = 'sb_publishable_stSJb6Us7LQrTeZZPDuUNw_c2PSFHaU'; // مفتاح عام آمن للنشر، الحماية بالـRLS
 
   function tenantFromUrl() {
     try {
@@ -13,92 +14,134 @@
     } catch (e) { return ''; }
   }
 
+  function api(tenant) {
+    var stateHandlers = [], eventHandlers = [];
+    var lastEventId = 0, lastStateTs = 0, connected = false, pollTimer = null;
+
+    function headers(extra) {
+      var h = {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + SB_KEY,
+        'x-tenant-token': tenant
+      };
+      if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
+      return h;
+    }
+
+    function rest(path, opts) {
+      opts = opts || {};
+      return fetch(SB_URL + '/rest/v1/' + path, {
+        method: opts.method || 'GET',
+        headers: headers(opts.headers),
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      }).then(function (r) {
+        if (!r.ok) return r.text().then(function (t) { throw new Error('SB ' + r.status + ' ' + t.slice(0, 120)); });
+        return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
+      });
+    }
+
+    function publishState(obj) {
+      if (!tenant || !obj) return Promise.resolve(null);
+      return rest('pos_state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: { tenant_token: tenant, doc: obj, ts: obj.ts || Date.now() }
+      }).catch(function (e) { console.warn('state publish failed', e.message); });
+    }
+
+    function publishEvent(obj) {
+      if (!tenant || !obj) return Promise.resolve(null);
+      return rest('pos_events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        body: { tenant_token: tenant, doc: obj, ts: obj.ts || Date.now() }
+      }).catch(function (e) { console.warn('event publish failed', e.message); });
+    }
+
+    function pullEvents() {
+      if (!tenant) return Promise.resolve();
+      return rest('pos_events?tenant_token=eq.' + encodeURIComponent(tenant) +
+        '&id=gt.' + lastEventId + '&order=id.asc&limit=50&select=id,doc')
+        .then(function (rows) {
+          (rows || []).forEach(function (r) {
+            lastEventId = Math.max(lastEventId, r.id);
+            eventHandlers.forEach(function (fn) { try { fn(r.doc); } catch (e) { console.error(e); } });
+          });
+        }).catch(function () { });
+    }
+
+    function pullState() {
+      if (!tenant) return Promise.resolve(null);
+      return rest('pos_state?tenant_token=eq.' + encodeURIComponent(tenant) + '&select=doc,ts&limit=1')
+        .then(function (rows) {
+          var row = rows && rows[0];
+          if (!row || !row.doc) return null;
+          if ((row.ts || row.doc.ts || 0) <= lastStateTs) return null;
+          lastStateTs = row.ts || row.doc.ts || 0;
+          stateHandlers.forEach(function (fn) { try { fn(row.doc); } catch (e) { console.error(e); } });
+          return row.doc;
+        }).catch(function () { return null; });
+    }
+
+    function connect() {
+      if (connected) return Promise.resolve(true);
+      connected = true;
+      // أول سحب للحالة والأحداث، وبعدها polling
+      return pullState().then(pullEvents).then(function () {
+        pollTimer = setInterval(function () {
+          if (document.hidden) return;
+          pullEvents();
+        }, 3000);
+        setInterval(pullState, 20000);
+        return true;
+      }).catch(function () { return true; });
+    }
+
+    return {
+      tenant: tenant,
+      connect: connect,
+      onState: function (fn) { stateHandlers.push(fn); },
+      onEvent: function (fn) { eventHandlers.push(fn); },
+      publishState: publishState,
+      publishEvent: publishEvent,
+      pullState: pullState,
+      hello: function () { return publishEvent({ k: 'hello', ts: Date.now() }); },
+      verify: function (obj, timeoutMs) {
+        var done = false;
+        return new Promise(function (resolve, reject) {
+          var t = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, timeoutMs || 15000);
+          var h = function (got) {
+            if (done) return;
+            if (got && got.ts === obj.ts) { done = true; clearTimeout(t); resolve(true); }
+          };
+          stateHandlers.push(h);
+          publishState(obj).then(function () { setTimeout(function () { pullState(); }, 400); })
+            .catch(function (e) { if (!done) { done = true; clearTimeout(t); reject(e); } });
+        });
+      }
+    };
+  }
+
   var TENANT = tenantFromUrl();
-  var client = null, readyPromise = null;
-  var stateHandlers = [], eventHandlers = [];
-
-  function topic(suffix) { return NS + '/' + TENANT + '/' + suffix; }
-
-  function connect() {
-    if (readyPromise) return readyPromise;
-    readyPromise = new Promise(function (resolve, reject) {
-      if (!TENANT || typeof global.mqtt === 'undefined') return reject(new Error('mqtt unavailable'));
-      var i = 0;
-      (function tryNext() {
-        if (i >= BROKERS.length) return reject(new Error('no broker'));
-        var url = BROKERS[i++];
-        var c;
-        try {
-          c = global.mqtt.connect(url, {
-            connectTimeout: 8000, reconnectPeriod: 5000, keepalive: 30, clean: true,
-            clientId: 'pos-' + TENANT.slice(0, 10) + '-' + Math.random().toString(16).slice(2, 10)
-          });
-        } catch (e) { return setTimeout(tryNext, 200); }
-        var settled = false;
-        c.on('connect', function () {
-          if (settled) return;
-          settled = true;
-          client = c;
-          c.on('message', function (tp, payload) {
-            var obj;
-            try { obj = JSON.parse(payload.toString()); } catch (e) { return; }
-            var suffix = tp.split('/').pop();
-            if (suffix === 'state') stateHandlers.forEach(function (fn) { try { fn(obj); } catch (e) { console.error(e); } });
-            else eventHandlers.forEach(function (fn) { try { fn(obj); } catch (e) { console.error(e); } });
-          });
-          c.subscribe([topic('state'), topic('ev')], { qos: 0 }, function () { resolve(c); });
-        });
-        c.on('error', function () {
-          if (settled) return;
-          settled = true;
-          try { c.end(true); } catch (e) { }
-          setTimeout(tryNext, 200);
-        });
-      })();
-    });
-    return readyPromise;
-  }
-
-  function publishState(obj) {
-    return connect().then(function (c) {
-      c.publish(topic('state'), JSON.stringify(obj), { qos: 0, retain: true });
-    }).catch(function (e) { console.warn('state publish failed', e.message); });
-  }
-
-  function publishEvent(obj) {
-    return connect().then(function (c) {
-      c.publish(topic('ev'), JSON.stringify(obj), { qos: 0, retain: false });
-    }).catch(function (e) { console.warn('event publish failed', e.message); });
-  }
+  var main = api(TENANT);
 
   global.CLOUD = {
     tenant: TENANT,
     enabled: !!TENANT,
-    connect: connect,
-    ready: function (fn) { connect().then(fn).catch(function () { fn(); }); },
-    publishState: publishState,
-    publishEvent: publishEvent,
-    onState: function (fn) { stateHandlers.push(fn); },
-    /* أي جهاز جديد بيقول أنا هنا، والكاشير بيرد عليه بنسخة كاملة */
-    hello: function (dev) { publishEvent({ k: 'hello', dev: dev }); },
-    onEvent: function (fn) { eventHandlers.push(fn); },
+    connect: main.connect,
+    ready: function (fn) { main.connect().then(fn).catch(function () { fn(); }); },
+    publishState: main.publishState,
+    publishEvent: main.publishEvent,
+    pullState: main.pullState,
+    onState: main.onState,
+    onEvent: main.onEvent,
+    hello: main.hello,
+    verify: main.verify,
+    forTenant: function (t) { return api(String(t || '').toLowerCase()); },
     newTenant: function () {
       var s = '', abc = 'abcdefghijkmnpqrstuvwxyz23456789';
       for (var i = 0; i < 18; i++) s += abc[Math.floor(Math.random() * abc.length)];
       return 't' + s;
-    },
-    /* ينشر نسخة ويتأكد إنها وصلت فعلًا (للتحقق وقت إنشاء الحساب) */
-    verify: function (obj, timeoutMs) {
-      return new Promise(function (resolve, reject) {
-        var done = false;
-        var t = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout')); } }, timeoutMs || 12000);
-        var h = function (got) {
-          if (done) return;
-          if (got && got.ts === obj.ts) { done = true; clearTimeout(t); resolve(true); }
-        };
-        stateHandlers.push(h);
-        publishState(obj).then(function () { }).catch(function (e) { if (!done) { done = true; clearTimeout(t); reject(e); } });
-      });
     }
   };
 })(window);

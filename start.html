@@ -129,7 +129,6 @@
 </div>
 
 <script src="assets/js/store.js"></script>
-<script src="assets/js/mqtt.min.js"></script>
 <script src="assets/js/cloud.js"></script>
 <script src="assets/js/auth.js"></script>
 <script src="assets/js/qrcode.js"></script>
@@ -250,55 +249,13 @@
     });
   };
 
-  /* بننشر نسخة المطعم على قناته ونتأكد إنها رجعتلنا (يعني اللينك هيشتغل) */
+  /* بنحفظ نسخة المطعم في الباك إند ونتأكد إنها رجعتلنا (يعني اللينك هيشتغل) */
   function publishAndVerify(tenant, snap) {
-    return new Promise(function (resolve, reject) {
-      var topic = 'posv1/' + tenant + '/state';
-      var BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
-      var bi = 0, c = null, done = false;
-      var timer = setTimeout(function () {
-        if (done) return;
-        done = true;
-        try { c && c.end(true); } catch (e) {}
-        reject(new Error('الاتصال بطيء، جرّب تاني بعد لحظة'));
-      }, 20000);
-
-      function finish(err) {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        try { c && c.end(true); } catch (e) {}
-        err ? reject(err) : resolve(true);
-      }
-
-      function open() {
-        try {
-          c = mqtt.connect(BROKERS[bi++], {
-            connectTimeout: 9000, reconnectPeriod: 0, keepalive: 30,
-            clientId: 'onb-' + Math.random().toString(16).slice(2, 10)
-          });
-        } catch (e) { return finish(new Error('المتصفح مش قادر يفتح اتصال')); }
-
-        c.on('error', function () {
-          if (done) return;
-          try { c.end(true); } catch (e) {}
-          if (bi < BROKERS.length) return open();
-          finish(new Error('مش قادر أوصل للسيرفر، اتأكد من النت وجرّب تاني'));
-        });
-        c.on('connect', function () {
-          c.subscribe(topic, { qos: 0 }, function () {
-            c.publish(topic, JSON.stringify(snap), { qos: 0, retain: true });
-          });
-        });
-        c.on('message', function (tp, payload) {
-          if (done) return;
-          try {
-            var o = JSON.parse(payload.toString());
-            if (o.ts === snap.ts) finish(null);
-          } catch (e) {}
-        });
-      }
-      open();
+    var api = CLOUD.forTenant(tenant);
+    return api.connect().then(function () {
+      return api.verify(snap, 20000);
+    }).catch(function (e) {
+      throw new Error('مش قادر أحفظ بيانات المطعم، اتأكد من النت وجرّب تاني');
     });
   }
 
