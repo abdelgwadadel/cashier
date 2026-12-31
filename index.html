@@ -2,64 +2,152 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>المنيو</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كاشير — سيستم مطاعم كامل: منيو QR، كاشير، مخزون، تقارير</title>
+<meta name="description" content="سيستم كاشير ويب للمطاعم والكافيهات: منيو QR لكل طرابيزة، شاشة كاشير، مخزون أوتوماتيك، تقارير للمالك، وفواتير 80mm وA4. عربي بالكامل ويعمل بدون إنترنت.">
+<meta property="og:title" content="كاشير — سيستم مطاعم كامل">
+<meta property="og:description" content="منيو QR · كاشير · مخزون · تقارير — في سيستم واحد">
+<meta property="og:image" content="assets/img/screen-orders.jpg">
 <meta name="theme-color" content="#1F5E52">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F5E52'/%3E%3Ctext x='32' y='45' font-size='38' font-family='sans-serif' fill='white' text-anchor='middle'%3E%D9%86%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/app.css">
+<style>
+  .lp{max-width:1100px;margin:0 auto;padding:0 20px}
+  .lp-nav{position:sticky;top:0;z-index:30;background:rgba(250,247,242,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  .lp-nav-in{max-width:1100px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px}
+  .lp-nav .brand-mark{width:38px;height:38px;border-radius:11px;font-size:17px}
+  .lp-nav b{font-size:16px}
+  .lp-nav nav{margin-inline-start:auto;display:flex;gap:6px;align-items:center}
+  .lp-nav nav a{font-size:13.5px;color:var(--ink2);padding:8px 10px;border-radius:9px}
+  .lp-nav nav a:hover{background:var(--brand-soft);color:var(--brand)}
+  .hero{padding:56px 0 20px;text-align:center}
+  .eyebrow{display:inline-block;background:var(--brand-soft);color:var(--brand);font-size:12.5px;font-weight:700;
+    padding:6px 14px;border-radius:999px;margin-bottom:18px}
+  .hero h1{font-size:44px;line-height:1.25;letter-spacing:-1px;margin-bottom:14px}
+  .hero h1 span{color:var(--brand)}
+  .hero p{font-size:17px;color:var(--ink2);max-width:620px;margin:0 auto 26px;line-height:1.7}
+  .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .cta .btn{height:50px;padding:0 26px;font-size:15.5px;border-radius:14px}
+  .shot{margin:38px auto 0;max-width:960px;border-radius:18px;overflow:hidden;border:1px solid var(--line2);
+    box-shadow:0 30px 60px rgba(29,26,22,.14);background:#fff}
+  .shot img{width:100%;display:block}
+  section{padding:56px 0}
+  .sec-h{text-align:center;margin-bottom:34px}
+  .sec-h h2{font-size:30px;letter-spacing:-.6px}
+  .sec-h p{color:var(--muted);font-size:15px;margin:8px 0 0}
+  .feat{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .f-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow-sm)}
+  .f-ic{width:42px;height:42px;border-radius:12px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;
+    font-size:19px;font-weight:700;margin-bottom:14px}
+  .f-card h3{font-size:16.5px;margin-bottom:6px}
+  .f-card p{font-size:13.5px;color:var(--muted);line-height:1.7;margin:0}
+  .grid3{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start}
+  .card-img{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow-sm)}
+  .card-img img{width:100%;display:block}
+  .card-img .cap{padding:10px 14px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}
+  .steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
+  .stp{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;position:relative}
+  .stp b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;
+    font-size:14px;margin-bottom:12px}
+  .stp h4{font-size:15.5px;margin-bottom:6px}
+  .stp p{font-size:13.5px;color:var(--muted);margin:0;line-height:1.7}
+  .band{background:var(--brand);color:#fff;border-radius:22px;padding:40px;text-align:center;margin:0 0 40px}
+  .band h2{font-size:28px;margin-bottom:10px}
+  .band p{opacity:.85;font-size:15px;margin:0 0 22px}
+  .band .btn{background:#fff;color:var(--brand);height:50px;padding:0 26px;border-radius:14px}
+  .band .cred{font-size:13px;opacity:.8;margin-top:16px}
+  .band .cred code{background:rgba(255,255,255,.14);padding:3px 8px;border-radius:6px;margin:0 3px}
+  footer{border-top:1px solid var(--line);padding:26px 0;font-size:13px;color:var(--muted);text-align:center}
+  @media(max-width:860px){
+    .hero h1{font-size:31px}.hero p{font-size:15.5px}
+    .feat,.steps3{grid-template-columns:1fr}
+    .grid3{grid-template-columns:1fr}
+    .lp-nav nav a:not(.btn){display:none}
+    section{padding:38px 0}
+    .band{padding:28px 20px}
+  }
+</style>
 </head>
 <body>
-<div class="menu-wrap">
-  <header class="menu-top">
-    <div class="menu-top-in">
-      <div class="brand">
-        <div class="brand-mark" id="brandMark">ن</div>
-        <div class="brand-txt">
-          <div class="brand-name" id="brandName">مطعم النخيل</div>
-          <div class="brand-sub" id="brandSub">مشويات ومأكولات شرقية</div>
-        </div>
-        <div class="table-pill"><b id="tableNo">1</b><span>طرابيزة</span></div>
-      </div>
-      <div class="search">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#1D1A16" stroke-width="2">
-          <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
-        </svg>
-        <input id="q" type="search" placeholder="ابحث في المنيو" autocomplete="off">
-      </div>
-    </div>
-    <div class="chips" id="chips"></div>
-  </header>
-  <main id="menuBody"></main>
-</div>
-
-<div class="cartbar" id="cartbar">
-  <div class="cartbar-in">
-    <div class="cartbar-meta">
-      <b id="cartCount">0 صنف</b>
-      <span id="cartTotal">0 ج.م</span>
-    </div>
-    <button class="btn" id="openCart">عرض الطلب</button>
+<div class="lp-nav">
+  <div class="lp-nav-in">
+    <div class="brand-mark">ن</div>
+    <b>كاشير</b>
+    <nav>
+      <a href="#features">المميزات</a>
+      <a href="#how">إزاي بيشتغل</a>
+      <a href="menu.html?table=1">منيو الزبون</a>
+      <a class="btn btn-primary btn-sm" href="login.html?demo=1">جرّب الديمو</a>
+    </nav>
   </div>
 </div>
 
-<div class="sheet" id="cartSheet">
-  <div class="sheet-bg" data-close></div>
-  <div class="sheet-panel">
-    <div class="sheet-head">
-      <h3>طلبك</h3>
-      <button class="close-x" data-close aria-label="إغلاق">✕</button>
+<header class="hero">
+  <div class="lp">
+    <span class="eyebrow">سيستم كاشير ويب للمطاعم والكافيهات</span>
+    <h1>منيو QR · كاشير · مخزون · تقارير<br><span>في سيستم واحد</span></h1>
+    <p>يشتغل من المتصفح على أي جهاز، عربي بالكامل، من غير اشتراك شهري ومن غير أجهزة خاصة. تركّبه في نص ساعة وتبدأ تبيع.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="login.html?demo=1">جرّب النسخة التجريبية</a>
+      <a class="btn btn-outline" href="menu.html?table=1">شوف منيو الزبون</a>
     </div>
-    <div class="sheet-body" id="cartBody"></div>
-    <div class="sheet-foot">
-      <textarea class="note-input" id="note" placeholder="ملاحظات للمطبخ (اختياري): بدون بصل، حار..." rows="2"></textarea>
-      <div class="total-row"><span>الإجمالي</span><b id="cartSum">0 ج.م</b></div>
-      <button class="btn btn-primary btn-block" id="sendOrder">إرسال الطلب للمطبخ</button>
+    <div class="shot"><img src="assets/img/screen-orders.jpg" alt="شاشة الكاشير"></div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="lp">
+    <div class="sec-h"><h2>كل اللي المطعم محتاجه في مكان واحد</h2><p>مش برنامج كاشير بس — دورة كاملة من الطلب للفاتورة للتقرير</p></div>
+    <div class="feat">
+      <div class="f-card"><div class="f-ic">١</div><h3>منيو QR لكل طرابيزة</h3>
+        <p>كل طرابيزة ليها كود خاص. الزبون يمسح، يشوف الأصناف بالصور والأسعار، ويبعت طلبه من موبايله.</p></div>
+      <div class="f-card"><div class="f-ic">٢</div><h3>كاشير سريع</h3>
+        <p>الطلب يوصل بصوت وتنبيه، قبول، تعديل، إلغاء، ودفع كاش أو فيزا، وطباعة فاتورة 80mm أو A4 وأمر مطبخ.</p></div>
+      <div class="f-card"><div class="f-ic">٣</div><h3>مخزون أوتوماتيك</h3>
+        <p>كل طلب يخصم الكمية لوحده، والصنف اللي يخلص يختفي من المنيو قبل ما تبيع حاجة مش موجودة.</p></div>
+      <div class="f-card"><div class="f-ic">٤</div><h3>تقارير للمالك</h3>
+        <p>مبيعات اليوم والشهر، متوسط الفاتورة، كاش وفيزا، والأكثر مبيعًا — من أي موبايل.</p></div>
+      <div class="f-card"><div class="f-ic">٥</div><h3>موظفين بصلاحيات</h3>
+        <p>كاشير يشوف الطلبات بس، مدير يشوف التقارير، والمالك كل حاجة. كل عملية مسجلة باسم صاحبها.</p></div>
+      <div class="f-card"><div class="f-ic">٦</div><h3>يشتغل أوفلاين</h3>
+        <p>البيانات محفوظة على الجهاز نفسه، ونسخة احتياطية بضغطة زرار تنقلها لأي جهاز تاني.</p></div>
     </div>
+  </div>
+</section>
+
+<section style="background:#F4F0E9">
+  <div class="lp">
+    <div class="sec-h"><h2>شوفه بنفسك</h2><p>منيو الزبون، تقارير المالك، وإدارة الأصناف</p></div>
+    <div class="grid3">
+      <div class="card-img"><img src="assets/img/screen-reports.jpg" alt="تقارير المالك"><div class="cap">تقارير المالك — مبيعات، متوسط فاتورة، كاش/فيزا، والأكثر مبيعًا</div></div>
+      <div class="card-img"><img src="assets/img/screen-menu.jpg" alt="منيو الزبون" style="max-height:520px;object-fit:cover;object-position:top"><div class="cap">منيو الزبون من الموبايل</div></div>
+    </div>
+    <div style="margin-top:16px" class="card-img"><img src="assets/img/screen-items.jpg" alt="إدارة الأصناف"><div class="cap">إدارة الأصناف والأسعار والكميات</div></div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="lp">
+    <div class="sec-h"><h2>إزاي بيشتغل</h2><p>ثلاث خطوات من أول اليوم لآخره</p></div>
+    <div class="steps3">
+      <div class="stp"><b>١</b><h4>تظبيط المنيو</h4><p>تدخل بيانات المطعم واللوجو، تضيف الأصناف والأسعار والكميات، وتطبع كروت QR للطرابيزات.</p></div>
+      <div class="stp"><b>٢</b><h4>الزبون يطلب</h4><p>يمسح الكود، يختار ويكتب ملاحظاته، والطلب يظهر على الكاشير في نفس اللحظة.</p></div>
+      <div class="stp"><b>٣</b><h4>الكاشير يقفل</h4><p>قبول وطباعة للمطبخ، وبعد الأكل إغلاق الحساب كاش أو فيزا وفاتورة للعميل — والتقرير يتحدّث لوحده.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="lp">
+  <div class="band">
+    <h2>جرّب النسخة التجريبية دلوقتي</h2>
+    <p>مطعم وهمي بمنيو كامل و٣٠ يوم مبيعات — من غير تسجيل ولا بيانات</p>
+    <a class="btn" href="login.html?demo=1">افتح الديمو</a>
+    <div class="cred">دخول المالك <code>admin</code> / <code>demo1234</code> · دخول الكاشير <code>cashier</code> / <code>demo1234</code></div>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
-<script src="assets/js/store.js"></script>
-<script src="assets/js/menu.js"></script>
+<footer>
+  <div class="lp">سيستم كاشير ويب · عربي بالكامل · بيانات محلية ونسخ احتياطي · للاستفسار: 0100 123 4567</div>
+</footer>
 </body>
 </html>

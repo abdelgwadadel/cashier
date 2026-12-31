@@ -21,7 +21,8 @@
   function renderHead(db) {
     $('brandName').textContent = db.settings.name;
     $('brandSub').textContent = db.settings.tagline;
-    $('brandMark').textContent = db.settings.name.replace(/^مطعم\s*/, '').replace(/^ال/, '').charAt(0) || 'م';
+    if (db.settings.logo) $('brandMark').innerHTML = '<img src="' + db.settings.logo + '" alt="">';
+    else $('brandMark').textContent = db.settings.name.replace(/^مطعم\s*/, '').replace(/^ال/, '').charAt(0) || 'م';
     $('tableNo').textContent = table;
     document.title = db.settings.name + ' — المنيو';
     var chips = ['<button class="chip' + (activeCat === 'all' ? ' on' : '') + '" data-cat="all">الكل</button>'];
@@ -34,13 +35,17 @@
   function renderMenu(db) {
     var body = $('menuBody');
     var q = query.trim();
+    if (!db.items.length) {
+      db = JSON.parse(JSON.stringify(db));
+      db.items = DB.seedItems(); db.categories = DB.seedCats();
+    }
     var groups = db.categories.filter(function (c) { return activeCat === 'all' || c.id === activeCat; });
     var html = '';
     var shown = 0;
     groups.forEach(function (c) {
       var items = db.items.filter(function (it) {
         if (it.cat !== c.id) return false;
-        if (!DB.available(db, it)) return false;
+        if (!DB.available(it)) return false;
         if (q && (it.name + ' ' + (it.desc || '')).indexOf(q) === -1) return false;
         return true;
       });

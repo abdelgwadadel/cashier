@@ -1,250 +1,417 @@
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
-  var editingId = null;
+/* admin.js — التقارير والأصناف والموظفين وQR والإعدادات */
+(function (global) {
+  var period = 'today';
+  var reportRoot = null;
 
-  function toast(msg) {
-    var t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('show'); }, 1900);
+  function fmtRange() {
+    var now = Date.now(), from;
+    if (period === 'today') { var d = new Date(); d.setHours(0, 0, 0, 0); from = d.getTime(); }
+    else if (period === 'week') from = now - 6 * 86400000;
+    else { var s = new Date(); s.setDate(1); s.setHours(0, 0, 0, 0); from = s.getTime(); }
+    return { from: from, to: now };
   }
 
-  /* ---------- نظرة عامة ---------- */
-  function renderOverview(db) {
-    var closedToday = db.orders.filter(function (o) { return o.status === 'closed' && DB.isToday(o.closedAt); });
-    var sales = closedToday.reduce(function (s, o) { return s + o.total; }, 0);
-    var allToday = db.orders.filter(function (o) { return DB.isToday(o.createdAt) && o.status !== 'cancelled'; });
-    var avg = closedToday.length ? Math.round(sales / closedToday.length) : 0;
-    var low = db.items.filter(function (i) { return Number(i.stock) < 10; });
-
-    $('stats').innerHTML =
-      stat('مبيعات اليوم', DB.price(sales), closedToday.length + ' فاتورة مقفولة') +
-      stat('طلبات النهاردة', allToday.length, 'منها ' + db.orders.filter(function (o) { return o.status === 'new'; }).length + ' لسه جديد') +
-      stat('متوسط الفاتورة', DB.price(avg), 'على الفواتير المقفولة') +
-      stat('أصناف قربت تخلص', low.length, 'أقل من ١٠ في المخزون');
-
-    /* رسم آخر ٧ أيام */
-    var days = [], maxV = 1;
-    for (var i = 6; i >= 0; i--) {
-      var d = new Date(); d.setDate(d.getDate() - i);
-      var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
-      var v = db.orders.filter(function (o) { return o.status === 'closed' && o.closedAt && DB.todayKey(o.closedAt) === key; })
-        .reduce(function (s, o) { return s + o.total; }, 0);
-      maxV = Math.max(maxV, v);
-      days.push({ d: d, v: v, today: i === 0 });
-    }
-    $('chart').innerHTML = days.map(function (x) {
-      var h = Math.max(4, Math.round((x.v / maxV) * 118));
-      var name = x.d.toLocaleDateString('ar-EG', { weekday: 'short' });
-      return '<div class="bar' + (x.today ? ' today' : '') + '">' +
-        '<div class="bar-val">' + (x.v ? DB.money(x.v) : '') + '</div>' +
-        '<div class="bar-fill" style="height:' + h + 'px"></div>' +
-        '<div class="bar-lbl">' + (x.today ? 'النهاردة' : name) + '</div></div>';
-    }).join('');
-    var weekTotal = days.reduce(function (s, x) { return s + x.v; }, 0);
-    $('chartTotal').textContent = DB.price(weekTotal);
-
-    /* الأكثر مبيعًا */
-    var sold = {};
-    allToday.forEach(function (o) {
-      o.items.forEach(function (l) { sold[l.name] = (sold[l.name] || 0) + l.qty; });
+  /* ================= التقارير ================= */
+  function reports(view) {
+    reportRoot = view;
+    view.innerHTML =
+      '<div class="admin">' +
+        '<div class="tabs" id="pTabs">' +
+          '<button data-p="today" class="on">اليوم</button>' +
+          '<button data-p="week">آخر 7 أيام</button>' +
+          '<button data-p="month">الشهر</button>' +
+          '<button class="btn btn-outline btn-sm" id="printRep" style="margin-inline-start:auto">طباعة كشف</button>' +
+        '</div>' +
+        '<div class="stats" id="rStats"></div>' +
+        '<div class="cols">' +
+          '<div class="card"><div class="card-head"><h3 id="chartTitle">المبيعات</h3><span id="chartSum"></span></div>' +
+            '<div class="card-body"><div class="chart" id="chart"></div></div></div>' +
+          '<div class="card"><div class="card-head"><h3>الأكثر مبيعًا</h3><span>بالكمية</span></div>' +
+            '<div class="card-body"><div class="rank" id="rank"></div></div></div>' +
+        '</div>' +
+        '<div class="card"><div class="card-head"><h3>الفواتير</h3><span id="repCount"></span></div>' +
+          '<div class="card-body" style="overflow:auto"><table class="tbl" id="repTable"></table></div></div>' +
+      '</div>';
+    UI.$('pTabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-p]'); if (!b) return;
+      period = b.dataset.p;
+      UI.$('pTabs').querySelectorAll('[data-p]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      reportsRefresh(DB.get());
     });
-    var top = Object.keys(sold).map(function (n) { return { name: n, qty: sold[n] }; })
-      .sort(function (a, b) { return b.qty - a.qty; }).slice(0, 6);
-    var maxQ = top.length ? top[0].qty : 1;
-    $('rank').innerHTML = top.length ? top.map(function (t, i) {
-      return '<div class="rank-row"><div class="rank-i">' + (i + 1) + '</div>' +
-        '<div class="rank-name">' + t.name + '</div>' +
-        '<div class="rank-qty">' + t.qty + ' ×</div>' +
-        '<div class="rank-bar"><i style="width:' + Math.round((t.qty / maxQ) * 100) + '%"></i></div></div>';
-    }).join('') : '<div class="empty" style="padding:20px">لسه مفيش مبيعات النهاردة</div>';
-
-    /* مخزون منخفض */
-    var lowSorted = low.slice().sort(function (a, b) { return a.stock - b.stock; }).slice(0, 7);
-    $('lowStock').innerHTML = lowSorted.length ? lowSorted.map(function (i) {
-      var cls = i.stock <= 0 ? 'stock-out' : (i.stock <= 3 ? 'stock-low' : 'stock-ok');
-      var txt = i.stock <= 0 ? 'خلص' : i.stock + ' متبقي';
-      return '<div class="rank-row"><div class="rank-name">' + i.name + '</div><div class="' + cls + '">' + txt + '</div></div>';
-    }).join('') : '<div class="empty" style="padding:20px">كل الأصناف مخزونها كويس</div>';
-
-    /* آخر الطلبات */
-    $('recent').innerHTML = db.orders.slice(0, 6).map(function (o) {
-      var label = o.status === 'closed' ? 'مدفوع' : (o.status === 'new' ? 'جديد' : (o.status === 'cancelled' ? 'ملغي' : 'مفتوح'));
-      return '<div class="rank-row"><div class="rank-name">طرابيزة ' + o.table + ' <span style="color:var(--muted);font-size:12px">#' + o.no + '</span></div>' +
-        '<div class="rank-qty">' + label + '</div><div style="font-weight:700;font-size:13px">' + DB.price(o.total) + '</div></div>';
-    }).join('') || '<div class="empty" style="padding:20px">لسه مفيش طلبات</div>';
+    UI.$('printRep').onclick = function () {
+      var r = fmtRange(), st = DB.stats(r.from, r.to);
+      Print.report(labelFor(), st.orders.slice(0, 200), st, DB.settings());
+    };
+    reportsRefresh(DB.get());
   }
 
-  function stat(label, val, foot) {
-    return '<div class="stat"><div class="stat-label">' + label + '</div><div class="stat-value">' + val +
-      '</div><div class="stat-foot">' + foot + '</div></div>';
+  function labelFor() {
+    return { today: 'تقرير اليوم', week: 'تقرير آخر 7 أيام', month: 'تقرير الشهر' }[period];
   }
 
-  /* ---------- الأصناف ---------- */
-  function renderItems(db) {
+  function reportsRefresh(db) {
+    if (!reportRoot || !UI.$('rStats')) return;
+    var r = fmtRange(), st = DB.stats(r.from, r.to);
+    UI.$('rStats').innerHTML =
+      stat('إجمالي المبيعات', DB.price(st.sales), st.count + ' فاتورة') +
+      stat('متوسط الفاتورة', DB.price(st.avg), 'على الفواتير المدفوعة') +
+      stat('كاش', DB.price(st.cash), st.sales ? Math.round(st.cash / st.sales * 100) + '% من المبيعات' : '-') +
+      stat('فيزا', DB.price(st.visa), st.sales ? Math.round(st.visa / st.sales * 100) + '% من المبيعات' : '-');
+
+    /* رسم بياني */
+    var buckets = [], maxV = 1;
+    if (period === 'today') {
+      var endH = Math.max(14, new Date().getHours());
+      for (var h = 8; h <= endH; h++) {
+        var v = st.orders.filter(function (o) { var hh = new Date(o.closedAt).getHours(); return hh === h; })
+          .reduce(function (s, o) { return s + o.total; }, 0);
+        maxV = Math.max(maxV, v); buckets.push({ label: h + '', v: v });
+      }
+      UI.$('chartTitle').textContent = 'المبيعات بالساعة';
+    } else {
+      var days = period === 'week' ? 7 : new Date().getDate();
+      for (var i = days - 1; i >= 0; i--) {
+        var d = new Date(); d.setDate(d.getDate() - i); d.setHours(0, 0, 0, 0);
+        var key = DB.todayKey(d.getTime());
+        var v2 = st.orders.filter(function (o) { return DB.todayKey(o.closedAt) === key; }).reduce(function (s, o) { return s + o.total; }, 0);
+        maxV = Math.max(maxV, v2);
+        buckets.push({ label: (d.getDate()) + '/' + (d.getMonth() + 1), v: v2 });
+      }
+      UI.$('chartTitle').textContent = 'المبيعات بالأيام';
+    }
+    UI.$('chart').innerHTML = buckets.map(function (b) {
+      var h = Math.max(4, Math.round(b.v / maxV * 118));
+      return '<div class="bar"><div class="bar-val">' + (b.v ? DB.money(b.v) : '') + '</div>' +
+        '<div class="bar-fill" style="height:' + h + 'px"></div><div class="bar-lbl">' + b.label + '</div></div>';
+    }).join('');
+    UI.$('chartSum').textContent = DB.price(st.sales);
+
+    var top = st.top.slice(0, 7), maxQ = top.length ? top[0].qty : 1;
+    UI.$('rank').innerHTML = top.length ? top.map(function (t, i) {
+      return '<div class="rank-row"><div class="rank-i">' + (i + 1) + '</div><div class="rank-name">' + UI.esc(t.name) + '</div>' +
+        '<div class="rank-qty">' + t.qty + ' ×</div><div class="rank-bar"><i style="width:' + Math.round(t.qty / maxQ * 100) + '%"></i></div></div>';
+    }).join('') : '<div class="empty" style="padding:20px">مفيش مبيعات في الفترة دي</div>';
+
+    UI.$('repCount').textContent = st.count + ' فاتورة';
+    UI.$('repTable').innerHTML = '<thead><tr><th>طلب</th><th class="hide-sm">التاريخ</th><th>الطرابيزة</th><th class="hide-sm">الدفع</th><th class="hide-sm">الكاشير</th><th>الإجمالي</th></tr></thead><tbody>' +
+      (st.orders.slice(0, 30).map(function (o) {
+        return '<tr><td>' + DB.orderNo(o.no) + '</td><td class="hide-sm">' + DB.dateStr(o.closedAt) + ' ' + DB.time(o.closedAt) + '</td>' +
+          '<td>' + (o.table ? 'طرابيزة ' + o.table : 'تيك أواي') + '</td>' +
+          '<td class="hide-sm">' + (o.payment === 'visa' ? 'فيزا' : 'كاش') + '</td>' +
+          '<td class="hide-sm">' + UI.esc(o.cashier || '-') + '</td>' +
+          '<td style="font-weight:700">' + DB.money(o.total) + '</td></tr>';
+      }).join('') || '<tr><td colspan="6" class="empty">مفيش فواتير</td></tr>') + '</tbody>';
+  }
+
+  function stat(l, v, f) {
+    return '<div class="stat"><div class="stat-label">' + l + '</div><div class="stat-value">' + v + '</div><div class="stat-foot">' + f + '</div></div>';
+  }
+
+  /* ================= الأصناف ================= */
+  function items(view) {
+    var db = DB.get();
+    view.innerHTML =
+      '<div class="admin">' +
+        '<div class="tabs"><span style="padding:0 12px;line-height:36px;font-weight:700">الأصناف</span>' +
+          '<button class="btn btn-primary btn-sm" id="addItem" style="margin-inline-start:auto">+ صنف جديد</button>' +
+          '<button class="btn btn-outline btn-sm" id="addCat">+ قسم</button></div>' +
+        '<div class="card"><div class="card-body" style="overflow:auto"><table class="tbl" id="itemsTbl"></table></div></div>' +
+      '</div>';
+    UI.$('addItem').onclick = function () { itemModal(null); };
+    UI.$('addCat').onclick = function () {
+      var name = prompt('اسم القسم الجديد؟');
+      if (name && name.trim()) { DB.addCategory(name.trim()); UI.toast('اتضاف القسم'); }
+    };
+    drawItems(db);
+    DB.on(function (d) {
+      if (!UI.$('itemsTbl')) return;
+      if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.closest('#itemsTbl')) return;
+      drawItems(d);
+    });
+  }
+
+  function drawItems(db) {
     var rows = db.items.map(function (it) {
       var cat = db.categories.filter(function (c) { return c.id === it.cat; })[0];
       var cls = it.stock <= 0 ? 'stock-out' : (it.stock <= 3 ? 'stock-low' : 'stock-ok');
       var status = it.active === false ? '<span class="badge badge-muted">موقوف</span>'
-        : (it.stock <= 0 ? '<span class="badge badge-warn">مخفي من المنيو</span>' : '<span class="badge">ظاهر</span>');
+        : (it.stock <= 0 ? '<span class="badge badge-warn">مخفي (خلص)</span>' : '<span class="badge">ظاهر</span>');
       return '<tr data-id="' + it.id + '">' +
-        '<td><img src="' + it.img + '" alt=""></td>' +
-        '<td><div style="font-weight:700">' + it.name + '</div><div style="font-size:11.5px;color:var(--muted)">' + (it.desc || '') + '</div></td>' +
-        '<td class="hide-sm">' + (cat ? cat.name : '-') + '</td>' +
+        '<td><img src="' + (it.img || '') + '" alt=""></td>' +
+        '<td><div style="font-weight:700">' + UI.esc(it.name) + '</div><div style="font-size:11.5px;color:var(--muted)">' + UI.esc(it.desc || '') + '</div></td>' +
+        '<td class="hide-sm">' + (cat ? UI.esc(cat.name) : '-') + '</td>' +
         '<td><input data-f="price" type="number" min="0" value="' + it.price + '"></td>' +
         '<td><input data-f="stock" type="number" min="0" value="' + it.stock + '" class="' + cls + '"></td>' +
         '<td class="hide-sm">' + status + '</td>' +
         '<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-toggle>' + (it.active === false ? 'تشغيل' : 'إيقاف') + '</button>' +
-        '<button class="btn btn-ghost btn-sm" data-edit>تعديل</button></td>' +
-        '</tr>';
+        '<button class="btn btn-ghost btn-sm" data-edit>تعديل</button>' +
+        '<button class="btn btn-ghost btn-sm" data-del>حذف</button></td></tr>';
     }).join('');
-    $('itemsTbl').innerHTML =
-      '<thead><tr><th>الصورة</th><th>الصنف</th><th class="hide-sm">القسم</th><th>السعر</th><th>المخزون</th><th class="hide-sm">الحالة</th><th></th></tr></thead><tbody>' + rows + '</tbody>';
-
-    $('itemsTbl').querySelectorAll('tr[data-id]').forEach(function (tr) {
+    UI.$('itemsTbl').innerHTML = '<thead><tr><th>صورة</th><th>الصنف</th><th class="hide-sm">القسم</th><th>السعر</th><th>المخزون</th><th class="hide-sm">الحالة</th><th></th></tr></thead><tbody>' + rows + '</tbody>';
+    UI.$('itemsTbl').querySelectorAll('tr[data-id]').forEach(function (tr) {
       var id = tr.dataset.id;
       tr.querySelectorAll('input[data-f]').forEach(function (inp) {
         inp.onchange = function () {
-          DB.update(function (db) {
-            var it = DB.itemById(db, id);
-            if (!it) return;
+          DB.update(function (db2) {
+            var it = DB.itemById(db2, id); if (!it) return;
             it[inp.dataset.f] = Math.max(0, Number(inp.value) || 0);
           });
-          toast('اتحفظ');
+          UI.toast('اتحفظ');
         };
       });
       tr.querySelector('[data-toggle]').onclick = function () {
-        DB.update(function (db) {
-          var it = DB.itemById(db, id);
-          it.active = it.active === false;
-        });
-        toast('اتحدّثت حالة الصنف');
+        DB.update(function (db2) { var it = DB.itemById(db2, id); it.active = it.active === false; });
+        UI.toast('اتحدّثت الحالة');
       };
-      tr.querySelector('[data-edit]').onclick = function () { openItemModal(id); };
+      tr.querySelector('[data-edit]').onclick = function () { itemModal(id); };
+      tr.querySelector('[data-del]').onclick = function () {
+        if (UI.confirm('حذف الصنف نهائي؟')) { DB.removeItem(id); UI.toast('اتحذف'); }
+      };
     });
   }
 
-  /* ---------- مودال الصنف ---------- */
-  function fillSelects(db) {
-    $('fCat').innerHTML = db.categories.map(function (c) { return '<option value="' + c.id + '">' + c.name + '</option>'; }).join('');
-    var imgs = ['shawarma', 'burger', 'hawawshi', 'pizza', 'pasta', 'chicken', 'grill', 'fries', 'salad', 'latte', 'mango', 'cheesecake', 'basbousa'];
-    $('fImg').innerHTML = imgs.map(function (n) { return '<option value="assets/img/' + n + '.jpg">' + n + '</option>'; }).join('');
+  function pickImage(cb) {
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = function () {
+      var f = inp.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function (e) {
+        var img = new Image();
+        img.onload = function () {
+          var max = 700, sc = Math.min(1, max / Math.max(img.width, img.height));
+          var c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          cb(c.toDataURL('image/jpeg', 0.78));
+        };
+        img.src = e.target.result;
+      };
+      r.readAsDataURL(f);
+    };
+    inp.click();
   }
 
-  function openItemModal(id) {
+  function itemModal(id) {
     var db = DB.get();
-    fillSelects(db);
-    editingId = id || null;
-    $('mTitle').textContent = id ? 'تعديل الصنف' : 'صنف جديد';
     var it = id ? DB.itemById(db, id) : null;
-    $('fName').value = it ? it.name : '';
-    $('fDesc').value = it ? it.desc : '';
-    $('fCat').value = it ? it.cat : db.categories[0].id;
-    $('fPrice').value = it ? it.price : '';
-    $('fStock').value = it ? it.stock : 10;
-    if (it) $('fImg').value = it.img;
-    $('itemModal').classList.add('open');
+    var img = it ? it.img : '';
+    var m = UI.modal(
+      '<div class="card" style="position:relative;width:460px;max-width:100%;max-height:92vh;overflow:auto">' +
+        '<div class="card-head"><h3>' + (it ? 'تعديل صنف' : 'صنف جديد') + '</h3><button class="close-x" data-close>✕</button></div>' +
+        '<div class="card-body">' +
+          '<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">' +
+            '<img id="imPrev" src="' + (img || '') + '" style="width:74px;height:74px;border-radius:12px;object-fit:cover;background:#F3EFE9">' +
+            '<button class="btn btn-outline btn-sm" id="pickIm">اختار صورة</button>' +
+            '<button class="btn btn-ghost btn-sm" id="clearIm">مسح</button>' +
+          '</div>' +
+          '<div class="field"><label>اسم الصنف</label><input id="fName" value="' + UI.esc(it ? it.name : '') + '"></div>' +
+          '<div class="field"><label>الوصف</label><input id="fDesc" value="' + UI.esc(it ? it.desc : '') + '"></div>' +
+          '<div class="form-grid">' +
+            '<div class="field"><label>القسم</label><select id="fCat">' +
+              db.categories.map(function (c) { return '<option value="' + c.id + '"' + (it && it.cat === c.id ? ' selected' : '') + '>' + UI.esc(c.name) + '</option>'; }).join('') +
+            '</select></div>' +
+            '<div class="field"><label>السعر</label><input id="fPrice" type="number" min="0" value="' + (it ? it.price : '') + '"></div>' +
+            '<div class="field"><label>المخزون</label><input id="fStock" type="number" min="0" value="' + (it ? it.stock : 10) + '"></div>' +
+          '</div>' +
+          '<button class="btn btn-primary btn-block" id="saveItem">حفظ</button>' +
+        '</div></div>'
+    );
+    m.el.querySelector('#pickIm').onclick = function () { pickImage(function (d) { img = d; m.el.querySelector('#imPrev').src = d; }); };
+    m.el.querySelector('#clearIm').onclick = function () { img = ''; m.el.querySelector('#imPrev').src = ''; };
+    m.el.querySelector('#saveItem').onclick = function () {
+      var name = m.el.querySelector('#fName').value.trim();
+      if (!name) { UI.toast('اكتب اسم الصنف'); return; }
+      DB.saveItem({
+        id: id || null, name: name, desc: m.el.querySelector('#fDesc').value.trim(),
+        cat: m.el.querySelector('#fCat').value, price: Number(m.el.querySelector('#fPrice').value) || 0,
+        stock: Number(m.el.querySelector('#fStock').value) || 0, img: img, active: it ? it.active !== false : true
+      });
+      m.close(); UI.toast('اتحفظ الصنف');
+    };
   }
-  function closeItemModal() { $('itemModal').classList.remove('open'); }
-  document.querySelectorAll('[data-iclose]').forEach(function (el) { el.onclick = closeItemModal; });
-  $('addBtn').onclick = function () { openItemModal(null); };
 
-  $('saveItem').onclick = function () {
-    var name = $('fName').value.trim();
-    if (!name) { toast('اكتب اسم الصنف'); return; }
-    DB.update(function (db) {
-      if (editingId) {
-        var it = DB.itemById(db, editingId);
-        it.name = name; it.desc = $('fDesc').value.trim(); it.cat = $('fCat').value;
-        it.price = Number($('fPrice').value) || 0; it.stock = Number($('fStock').value) || 0; it.img = $('fImg').value;
-      } else {
-        db.items.push({
-          id: 'it' + Date.now(), cat: $('fCat').value, name: name, desc: $('fDesc').value.trim(),
-          price: Number($('fPrice').value) || 0, stock: Number($('fStock').value) || 0,
-          img: $('fImg').value, active: true
-        });
-      }
+  /* ================= الموظفين ================= */
+  function staff(view) {
+    if (!Auth.can('staff')) { view.innerHTML = '<div class="admin"><div class="empty">مش مسموح</div></div>'; return; }
+    view.innerHTML =
+      '<div class="admin">' +
+        '<div class="tabs"><span style="padding:0 12px;line-height:36px;font-weight:700">حسابات الموظفين</span>' +
+        '<button class="btn btn-primary btn-sm" id="addUser" style="margin-inline-start:auto">+ موظف</button></div>' +
+        '<div class="card"><div class="card-body" style="overflow:auto"><table class="tbl" id="staffTbl"></table></div></div>' +
+      '</div>';
+    UI.$('addUser').onclick = function () { userModal(null); };
+    drawStaff(DB.get());
+    DB.on(function (d) { if (UI.$('staffTbl')) drawStaff(d); });
+  }
+
+  function drawStaff(db) {
+    UI.$('staffTbl').innerHTML = '<thead><tr><th>الاسم</th><th>اسم الدخول</th><th>الصلاحية</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+      db.users.map(function (u) {
+        return '<tr data-id="' + u.id + '"><td style="font-weight:700">' + UI.esc(u.name) + '</td>' +
+          '<td>' + UI.esc(u.username) + '</td>' +
+          '<td>' + (Auth.ROLES[u.role] || {}).label + '</td>' +
+          '<td>' + (u.active === false ? '<span class="badge badge-muted">موقوف</span>' : '<span class="badge">نشط</span>') + '</td>' +
+          '<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-pass>باسورد</button>' +
+          '<button class="btn btn-ghost btn-sm" data-edit>تعديل</button>' +
+          '<button class="btn btn-ghost btn-sm" data-toggle>' + (u.active === false ? 'تشغيل' : 'إيقاف') + '</button></td></tr>';
+      }).join('') + '</tbody>';
+    UI.$('staffTbl').querySelectorAll('tr[data-id]').forEach(function (tr) {
+      var id = tr.dataset.id;
+      tr.querySelector('[data-edit]').onclick = function () { userModal(id); };
+      tr.querySelector('[data-toggle]').onclick = function () {
+        var u = DB.userById(id);
+        if (u.role === 'owner') { UI.toast('مينفعش توقف حساب المالك'); return; }
+        DB.updateUser(id, { active: u.active === false });
+      };
+      tr.querySelector('[data-pass]').onclick = function () {
+        var p = prompt('الباسورد الجديد (6 حروف على الأقل)');
+        if (!p) return;
+        if (p.length < 6) { UI.toast('الباسورد قصير'); return; }
+        Auth.setPassword(id, p).then(function () { UI.toast('اتغير الباسورد'); });
+      };
     });
-    closeItemModal();
-    toast('اتحفظ الصنف');
-  };
+  }
 
-  /* ---------- QR ---------- */
-  function renderQr(db) {
+  function userModal(id) {
+    var u = id ? DB.userById(id) : null;
+    var m = UI.modal(
+      '<div class="card" style="position:relative;width:420px;max-width:100%">' +
+        '<div class="card-head"><h3>' + (u ? 'تعديل موظف' : 'موظف جديد') + '</h3><button class="close-x" data-close>✕</button></div>' +
+        '<div class="card-body">' +
+          '<div class="field"><label>الاسم</label><input id="uName" value="' + UI.esc(u ? u.name : '') + '"></div>' +
+          '<div class="field"><label>اسم الدخول</label><input id="uUser" value="' + UI.esc(u ? u.username : '') + '" autocomplete="off"></div>' +
+          '<div class="field"><label>الصلاحية</label><select id="uRole">' +
+            '<option value="cashier"' + (u && u.role === 'cashier' ? ' selected' : '') + '>كاشير (طلبات بس)</option>' +
+            '<option value="manager"' + (u && u.role === 'manager' ? ' selected' : '') + '>مدير (كل حاجة ما عدا الإعدادات الحساسة)</option>' +
+            '<option value="owner"' + (u && u.role === 'owner' ? ' selected' : '') + '>مالك (كل الصلاحيات)</option>' +
+          '</select></div>' +
+          (!u ? '<div class="field"><label>الباسورد</label><input id="uPass" type="password" autocomplete="new-password"></div>' : '') +
+          '<button class="btn btn-primary btn-block" id="saveUser">حفظ</button>' +
+        '</div></div>'
+    );
+    m.el.querySelector('#saveUser').onclick = function () {
+      var name = m.el.querySelector('#uName').value.trim();
+      var un = m.el.querySelector('#uUser').value.trim();
+      var role = m.el.querySelector('#uRole').value;
+      if (!name || !un) { UI.toast('كمّل البيانات'); return; }
+      if (!u) {
+        var p = m.el.querySelector('#uPass').value;
+        if (p.length < 6) { UI.toast('الباسورد 6 حروف على الأقل'); return; }
+        if (DB.userByName(un)) { UI.toast('اسم الدخول مستخدم'); return; }
+        Auth.createUser({ name: name, username: un, password: p, role: role }).then(function () { UI.toast('اتضاف الموظف'); });
+      } else {
+        DB.updateUser(u.id, { name: name, username: un, role: role });
+        UI.toast('اتحفظ');
+      }
+      m.close();
+    };
+  }
+
+  /* ================= QR ================= */
+  function qr(view) {
+    var db = DB.get();
+    view.innerHTML =
+      '<div class="admin"><div class="card">' +
+        '<div class="card-head"><h3>QR كل طرابيزة</h3><div class="no-print"><button class="btn btn-outline btn-sm" id="printQr">طباعة الكل</button></div></div>' +
+        '<div class="card-body"><p class="no-print" style="font-size:13px;color:var(--muted);margin:0 0 14px">كل طرابيزة ليها رابط <code style="background:#F5F1EB;padding:2px 6px;border-radius:6px">?table=5</code>. اطبع الكروت وحدّدها على الطرابيزات.</p>' +
+        '<div class="qr-grid" id="qrGrid"></div></div></div></div>';
     var base = location.href.split('?')[0].replace(/[^/]*$/, '');
     var html = '';
     for (var n = 1; n <= Number(db.settings.tables); n++) {
-      var url = base + 'index.html?table=' + n;
+      var url = base + 'menu.html?table=' + n;
       var svg = '';
-      try {
-        var qr = qrcode(0, 'M');
-        qr.addData(url);
-        qr.make();
-        svg = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
-      } catch (e) { svg = '<div style="font-size:11px">QR error</div>'; }
-      html += '<div class="qr-card"><h4>طرابيزة ' + n + '</h4>' +
-        '<div class="qr-sub">امسح الكود واطلب من موبايلك</div>' + svg +
-        '<div style="font-size:10px;color:var(--muted);margin-top:8px">' + db.settings.name + '</div></div>';
+      try { var q = qrcode(0, 'M'); q.addData(url); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch (e) { svg = ''; }
+      html += '<div class="qr-card"><h4>طرابيزة ' + n + '</h4><div class="qr-sub">امسح الكود واطلب من موبايلك</div>' + svg +
+        '<div style="font-size:10px;color:var(--muted);margin-top:8px">' + UI.esc(db.settings.name) + '</div></div>';
     }
-    $('qrGrid').innerHTML = html;
-  }
-  $('printQr').onclick = function () {
-    document.body.classList.add('print-qr');
-    setTimeout(function () { window.print(); document.body.classList.remove('print-qr'); }, 80);
-  };
-
-  /* ---------- الإعدادات ---------- */
-  function renderSettings(db) {
-    $('setName').value = db.settings.name;
-    $('setTag').value = db.settings.tagline;
-    $('setAddr').value = db.settings.address;
-    $('setPhone').value = db.settings.phone;
-    $('setTables').value = db.settings.tables;
-    $('setCur').value = db.settings.currency;
-  }
-  $('saveSet').onclick = function () {
-    DB.update(function (db) {
-      db.settings.name = $('setName').value.trim() || db.settings.name;
-      db.settings.tagline = $('setTag').value.trim();
-      db.settings.address = $('setAddr').value.trim();
-      db.settings.phone = $('setPhone').value.trim();
-      db.settings.tables = Math.max(1, Number($('setTables').value) || 8);
-      db.settings.currency = $('setCur').value.trim() || 'ج.م';
-    });
-    toast('اتحفظت البيانات');
-  };
-  $('exportBtn').onclick = function () {
-    var blob = new Blob([JSON.stringify(DB.get(), null, 2)], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'backup-' + DB.todayKey() + '.json';
-    a.click();
-  };
-  $('resetBtn').onclick = function () {
-    if (confirm('هترجع كل البيانات لبيانات الديمو وتمسح الطلبات. متأكد؟')) { DB.reset(); toast('رجعت بيانات الديمو'); }
-  };
-
-  /* ---------- تابات ---------- */
-  $('tabs').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-t]'); if (!b) return;
-    $('tabs').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    document.querySelectorAll('.pane').forEach(function (p) { p.classList.remove('on'); });
-    $('pane-' + b.dataset.t).classList.add('on');
-    render(DB.get());
-  });
-
-  function render(db) {
-    $('brandName').textContent = db.settings.name;
-    $('brandMark').textContent = db.settings.name.replace(/^مطعم\s*/, '').replace(/^ال/, '').charAt(0) || 'م';
-    renderOverview(db);
-    renderItems(db);
-    renderQr(db);
-    renderSettings(db);
-    $('clock').textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    UI.$('qrGrid').innerHTML = html;
+    UI.$('printQr').onclick = function () {
+      document.body.classList.add('print-qr');
+      setTimeout(function () { window.print(); document.body.classList.remove('print-qr'); }, 80);
+    };
   }
 
-  DB.on(function (db) {
-    /* متعملش rerender لو المستخدم بيكتب في input */
-    if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.closest('.tbl')) return;
-    render(db);
-  });
-  render(DB.get());
-})();
+  /* ================= الإعدادات ================= */
+  function settings(view) {
+    var db = DB.get(), s = db.settings;
+    view.innerHTML =
+      '<div class="admin"><div class="cols">' +
+        '<div class="card"><div class="card-head"><h3>بيانات المطعم</h3></div><div class="card-body">' +
+          '<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">' +
+            '<img id="logoPrev" src="' + (s.logo || '') + '" style="width:64px;height:64px;border-radius:14px;object-fit:cover;background:#F3EFE9">' +
+            '<button class="btn btn-outline btn-sm" id="pickLogo">اللوجو</button>' +
+            '<button class="btn btn-ghost btn-sm" id="clearLogo">مسح</button></div>' +
+          '<div class="field"><label>اسم المطعم</label><input id="sName" value="' + UI.esc(s.name) + '"></div>' +
+          '<div class="field"><label>الوصف المختصر</label><input id="sTag" value="' + UI.esc(s.tagline || '') + '"></div>' +
+          '<div class="form-grid">' +
+            '<div class="field"><label>التليفون</label><input id="sPhone" value="' + UI.esc(s.phone || '') + '"></div>' +
+            '<div class="field"><label>العنوان</label><input id="sAddr" value="' + UI.esc(s.address || '') + '"></div>' +
+            '<div class="field"><label>العملة</label><input id="sCur" value="' + UI.esc(s.currency) + '"></div>' +
+            '<div class="field"><label>عدد الطرابيزات</label><input id="sTables" type="number" min="1" max="80" value="' + s.tables + '"></div>' +
+            '<div class="field"><label>ضريبة %</label><input id="sTax" type="number" min="0" max="30" value="' + (s.taxRate || 0) + '"></div>' +
+            '<div class="field"><label>خدمة %</label><input id="sService" type="number" min="0" max="30" value="' + (s.serviceRate || 0) + '"></div>' +
+          '</div>' +
+          '<div class="field"><label>عبارة أسفل الفاتورة</label><input id="sNote" value="' + UI.esc(s.receiptNote || '') + '"></div>' +
+          '<button class="btn btn-primary" id="saveSet">حفظ البيانات</button>' +
+        '</div></div>' +
+        '<div class="card"><div class="card-head"><h3>النسخ الاحتياطي</h3></div><div class="card-body">' +
+          '<p style="font-size:13px;color:var(--muted);margin:0 0 14px">البيانات محفوظة على الجهاز ده. خد نسخة احتياطية كل فترة، وتقدر ترجّعها على أي جهاز تاني.</p>' +
+          '<button class="btn btn-outline btn-block" id="expBtn" style="margin-bottom:8px">تصدير نسخة (JSON)</button>' +
+          '<button class="btn btn-outline btn-block" id="impBtn" style="margin-bottom:8px">استيراد نسخة</button>' +
+          '<div style="font-size:12px;color:var(--muted);margin:10px 0">حجم البيانات: <b id="sz"></b></div>' +
+          '<button class="btn btn-danger btn-block" id="resetBtn">مسح كل البيانات والبدء من جديد</button>' +
+        '</div></div>' +
+      '</div></div>';
+
+    var logo = s.logo || '';
+    UI.$('pickLogo').onclick = function () { pickImage(function (d) { logo = d; UI.$('logoPrev').src = d; }); };
+    UI.$('clearLogo').onclick = function () { logo = ''; UI.$('logoPrev').src = ''; };
+    UI.$('saveSet').onclick = function () {
+      DB.saveSettings({
+        name: UI.$('sName').value.trim() || s.name, tagline: UI.$('sTag').value.trim(),
+        phone: UI.$('sPhone').value.trim(), address: UI.$('sAddr').value.trim(),
+        currency: UI.$('sCur').value.trim() || 'ج.م',
+        tables: Math.max(1, Number(UI.$('sTables').value) || 8),
+        taxRate: Math.max(0, Number(UI.$('sTax').value) || 0),
+        serviceRate: Math.max(0, Number(UI.$('sService').value) || 0),
+        receiptNote: UI.$('sNote').value.trim(), logo: logo
+      });
+      App.refreshChrome();
+      UI.toast('اتحفظت البيانات');
+    };
+    UI.$('expBtn').onclick = function () {
+      var blob = new Blob([JSON.stringify(DB.get(), null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'pos-backup-' + DB.todayKey() + '.json';
+      a.click();
+    };
+    UI.$('impBtn').onclick = function () {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json';
+      inp.onchange = function () {
+        var f = inp.files[0]; if (!f) return;
+        var r = new FileReader();
+        r.onload = function (e) {
+          try {
+            var data = JSON.parse(e.target.result);
+            if (!data || !data.settings) throw new Error('bad');
+            localStorage.setItem(DB.KEY, JSON.stringify(data));
+            UI.toast('اترجعت النسخة'); setTimeout(function () { location.reload(); }, 800);
+          } catch (err) { UI.toast('الملف مش صالح'); }
+        };
+        r.readAsText(f);
+      };
+      inp.click();
+    };
+    UI.$('resetBtn').onclick = function () {
+      if (UI.confirm('هتمسح كل البيانات (أصناف، طلبات، موظفين) وترجع لشاشة الإعداد. متأكد؟')) {
+        DB.reset(true); location.replace('login.html');
+      }
+    };
+    var sz = DB.storageSize();
+    UI.$('sz').textContent = (sz / 1024).toFixed(0) + ' كيلوبايت';
+  }
+
+  global.Admin = { reports: reports, reportsRefresh: reportsRefresh, items: items, staff: staff, qr: qr, settings: settings };
+})(window);
