@@ -157,5 +157,6 @@
     }
   };
 
+  Print.CSS = CSS;
   global.Print = Print;
 })(window);
