@@ -105,7 +105,15 @@
     if (!s) return;
     rpc('admin_list', { p_session: s.token }).then(function (list) {
       rows = list || [];
-      $('count').textContent = rows.length + ' مطعم';
+      var soon = rows.filter(function (r) {
+        if (!r.trial_ends_at) return false;
+        var left = new Date(r.trial_ends_at).getTime() - Date.now();
+        return left > 0 && left < 3 * 864e5;
+      }).length;
+      var expired = rows.filter(function (r) { return r.trial_ends_at && new Date(r.trial_ends_at).getTime() < Date.now(); }).length;
+      $('count').innerHTML = rows.length + ' مطعم' +
+        (soon ? ' · <b style="color:#B26A00">' + soon + ' هينتهي خلال ٣ أيام</b>' : '') +
+        (expired ? ' · <b style="color:#B4453C">' + expired + ' منتهي</b>' : '');
       draw();
     }).catch(function (e) { err('مش قادر أجيب القائمة: ' + e.message); });
   }
@@ -144,11 +152,24 @@
             '<button data-act="365" data-t="' + r.tenant_token + '">سنة</button>' +
             '<button data-act="life" data-t="' + r.tenant_token + '">مدى الحياة</button>' +
             '<button data-act="block" data-t="' + r.tenant_token + '">إيقاف</button>' +
+            '<button data-copy="rep" data-t="' + r.tenant_token + '" title="لينك تقارير صاحب المطعم">لينك التقارير</button>' +
+            '<button data-copy="app" data-t="' + r.tenant_token + '" title="لينك لوحة التحكم">لينك الكاشير</button>' +
           '</div></td></tr>';
       }).join('') || '<tr><td colspan="6" class="empty">مفيش مطاعم لسه</td></tr>') + '</tbody>';
 
     $('tbl').querySelectorAll('button[data-act]').forEach(function (b) {
       b.onclick = function () { act(b.dataset.act, b.dataset.t, b); };
+    });
+    $('tbl').querySelectorAll('button[data-copy]').forEach(function (b) {
+      b.onclick = function () {
+        var base = location.origin + location.pathname.replace(/platform\.html$/, '');
+        var url = base + (b.dataset.copy === 'rep' ? 'report.html?t=' : 'login.html?t=') + b.dataset.t;
+        navigator.clipboard.writeText(url).then(function () {
+          var old = b.textContent;
+          b.textContent = 'اتنسخ ✓'; b.classList.add('on');
+          setTimeout(function () { b.textContent = old; b.classList.remove('on'); }, 1600);
+        }).catch(function () { prompt('انسخ اللينك:', url); });
+      };
     });
   }
 

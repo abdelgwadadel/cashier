@@ -160,6 +160,7 @@
       'font:600 13px/1.5 system-ui,-apple-system,sans-serif;padding:9px 14px;text-align:center;box-shadow:0 -4px 14px rgba(0,0,0,.12)}' +
       '.trial-bar a{color:#fff;text-decoration:underline;font-weight:800}' +
       'body.has-trial-bar{padding-bottom:44px}body.has-trial-bar .cartbar{bottom:44px}' +
+      '.trial-bar.soft{background:#B26A00}' +
       '.trial-lock{position:fixed;inset:0;z-index:99999;background:#FAF7F2;display:grid;place-items:center;padding:24px;text-align:center}' +
       '.trial-lock .box{max-width:420px;background:#fff;border:1px solid #E2D8CB;border-radius:18px;padding:26px 22px;' +
       'box-shadow:0 20px 50px rgba(29,26,22,.12);font-family:system-ui,-apple-system,sans-serif}' +
@@ -182,7 +183,7 @@
     if (!t || !t.expiresAt) return;
     var left = t.expiresAt - Date.now();
     if (left <= 0) return lock(t);
-    if (left < 24 * 3600 * 1000) {
+    if (left < 3 * 24 * 3600 * 1000) {
       injectStyle();
       var bar = document.getElementById('trialBar');
       if (!bar) {
@@ -191,7 +192,11 @@
         document.body.appendChild(bar);
         document.body.classList.add('has-trial-bar');
       }
-      bar.innerHTML = 'تجربتك بتنتهي بعد ' + hoursLeft(left) + ' — <a href="' + WA + '" target="_blank" rel="noopener">كلّمنا عشان تكمّل</a>';
+      var urgent = left < 24 * 3600 * 1000;
+      bar.className = 'trial-bar' + (urgent ? '' : ' soft');
+      bar.innerHTML = (urgent ? 'تجربتك بتنتهي بعد ' : 'باقي ') + hoursLeft(left) +
+        (urgent ? ' — ' : ' على التجربة — ') +
+        '<a href="' + WA + '" target="_blank" rel="noopener">كلّمنا عشان تكمّل</a>';
     }
   }
 
