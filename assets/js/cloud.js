@@ -160,7 +160,7 @@
         return { id: u.id, tenant_token: tenant, username: u.username, name: u.name || '',
           role: u.role || 'cashier', salt: u.salt || null, active: u.active !== false };
       });
-      var orders = (doc.orders || []).slice(0, 120).map(mapOrder);
+      var orders = (doc.orders || []).filter(function (o) { return o && o.id; }).slice(0, 120).map(mapOrder);
       return publishState(doc)   // سجل التجربة + نسخة كاملة
         .then(function () { return upsert('categories', cats); })
         .then(function () { return del('categories', cats.map(function (c) { return c.id; })); })

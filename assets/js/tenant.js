@@ -28,6 +28,10 @@
       pm: o.payment ? o.payment.method : null, c: o.closedAt || null, by: o.cashier || o.createdBy || '' };
   }
   function expandOrder(c) {
+    if (!c) return null;
+    /* لو الطلب جاي كامل (id + createdAt) نستخدمه زي ما هو، وإلا نفكّه من الصيغة المضغوطة */
+    if (c.id && (c.createdAt || c.items)) return c;
+    if (!c.i) return null;
     return { id: c.i, no: c.n, table: c.t, status: c.s, total: c.tt, createdAt: c.ts, channel: c.ch,
       payment: c.pm ? { method: c.pm } : null, closedAt: c.c, cashier: c.by, items: [], subtotal: c.tt,
       service: 0, tax: 0, note: '', createdBy: c.ch === 'qr' ? 'menu' : 'cashier' };
@@ -83,10 +87,11 @@
         if (doc.categories && doc.categories.length) db.categories = doc.categories;
         if (doc.items) db.items = doc.items;
         if (doc.users && doc.users.length) db.users = doc.users;
+        db.orders = (db.orders || []).filter(function (o) { return o && o.id; });
         if (doc.orders) {
           var byId = {};
           db.orders.forEach(function (o) { byId[o.id] = 1; });
-          doc.orders.forEach(function (o) { if (!byId[o.id]) db.orders.push(o); });
+          doc.orders.forEach(function (o) { if (o && o.id && !byId[o.id]) { db.orders.push(o); byId[o.id] = 1; } });
           db.orders.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
         }
         if (typeof doc.seq === 'number') db.seq = Math.max(Number(db.seq) || 0, doc.seq);
@@ -110,11 +115,14 @@
         if (snap.categories) db.categories = snap.categories;
         if (snap.items) db.items = snap.items;
         if (snap.users && snap.users.length) db.users = snap.users;
+        db.orders = (db.orders || []).filter(function (o) { return o && o.id; });
         if (snap.orders) {
           var byId = {};
           db.orders.forEach(function (o) { byId[o.id] = o; });
           snap.orders.forEach(function (c) {
-            var o = expandOrder(c), cur = byId[o.id];
+            var o = expandOrder(c);
+            if (!o || !o.id) return;
+            var cur = byId[o.id];
             if (cur) {
               if (o.status) cur.status = o.status;
               if (o.payment) cur.payment = o.payment;
