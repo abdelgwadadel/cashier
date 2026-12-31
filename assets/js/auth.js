@@ -23,6 +23,23 @@
       .then(toHex);
   }
 
+  function tenantMode() {
+    return !!(window.Tenant && Tenant.enabled && window.CLOUD && CLOUD.SB_URL && CLOUD.tenant);
+  }
+  function rpc(fn, body) {
+    return fetch(CLOUD.SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: {
+        'apikey': CLOUD.SB_KEY, 'Authorization': 'Bearer ' + CLOUD.SB_KEY,
+        'x-tenant-token': CLOUD.tenant, 'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) throw new Error('rpc ' + r.status);
+      return r.json();
+    });
+  }
+
   var ROLES = {
     owner: { label: 'مالك', rank: 3, can: ['orders', 'reports', 'items', 'staff', 'qr', 'settings', 'cancel', 'discount'] },
     manager: { label: 'مدير', rank: 2, can: ['orders', 'reports', 'items', 'staff', 'qr', 'settings', 'cancel'] },
@@ -33,6 +50,15 @@
     ROLES: ROLES,
     hash: hash,
     createUser: function (u) {
+      if (tenantMode()) {
+        return rpc('staff_save', { p_token: CLOUD.tenant, p_id: null, p_username: u.username,
+          p_name: u.name, p_role: u.role, p_password: u.password, p_active: true }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'فشل إضافة الموظف');
+          var user = { id: res.user.id, name: u.name, username: u.username, role: u.role, active: true, createdAt: Date.now() };
+          DB.addUser(user);
+          return user;
+        });
+      }
       var s = salt();
       return hash(u.password, s).then(function (h) {
         var user = {
@@ -44,12 +70,35 @@
       });
     },
     setPassword: function (id, password) {
+      if (tenantMode()) {
+        var cu = DB.userById(id) || {};
+        return rpc('staff_save', { p_token: CLOUD.tenant, p_id: id, p_username: cu.username,
+          p_name: cu.name, p_role: cu.role, p_password: password, p_active: cu.active !== false })
+          .then(function (res) {
+            if (!res || !res.ok) throw new Error((res && res.error) || 'فشل تغيير الباسورد');
+          });
+      }
       var s = salt();
       return hash(password, s).then(function (h) {
         DB.updateUser(id, { salt: s, pass: h });
       });
     },
     login: function (username, password) {
+      if (tenantMode()) {
+        var lu = DB.userByName(username);
+        return (lu && lu.salt ? hash(password, lu.salt) : Promise.resolve(null)).then(function (lh) {
+          return rpc('staff_login', { p_token: CLOUD.tenant, p_username: username, p_password: password, p_legacy_hash: lh });
+        }).then(function (res) {
+          if (!res || !res.ok) return { ok: false, error: (res && res.error) || 'الاسم أو الباسورد غلط' };
+          var u = res.user;
+          if (!DB.userById(u.id)) DB.addUser({ id: u.id, name: u.name, username: u.username, role: u.role, active: true, createdAt: Date.now() });
+          else DB.updateUser(u.id, { name: u.name, role: u.role, username: u.username, active: true });
+          var session = { userId: u.id, role: u.role, name: u.name, username: u.username,
+            exp: (res.expires_at && Date.parse(res.expires_at)) || (Date.now() + 12 * 3600 * 1000) };
+          localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+          return { ok: true, user: DB.userById(u.id), session: session };
+        }).catch(function (e) { return { ok: false, error: 'مش قادر أوصل للسيرفر، جرّب تاني' }; });
+      }
       var user = DB.userByName(username);
       if (!user) return Promise.resolve({ ok: false, error: 'الاسم أو الباسورد غلط' });
       if (user.active === false) return Promise.resolve({ ok: false, error: 'الحساب موقوف، كلّم المدير' });

@@ -225,22 +225,29 @@
         price: Math.round(r.price), stock: 50, img: 'assets/img/' + photo + '.jpg' };
     });
 
-    var salt = randHex(16);
-    Auth.hash(pass, salt).then(function (h) {
-      var users = [{ id: 'u' + Date.now().toString(36), name: 'صاحب المطعم', username: uname, role: 'owner',
-        salt: salt, pass: h, active: true, createdAt: Date.now() }];
-      var tables = Math.max(1, Math.min(60, Number($('tables').value) || 8));
-      var trial = { expiresAt: Date.now() + 3 * 24 * 3600 * 1000, startedAt: Date.now(), plan: 'trial' };
-      var snap = {
-        k: 'state', v: 1, ts: Date.now(), dev: 'onboarding',
-        settings: {
-          name: name, tagline: $('tagline').value.trim() || 'منيو المطعم', phone: $('phone').value.trim(),
-          address: $('address').value.trim(), currency: 'ج.م', taxRate: 0, serviceRate: 0,
-          logo: null, tables: tables, receiptNote: 'شكرًا لزيارتكم، نتمنى نشوفكم تاني', trial: trial, demo: false
+    var tables = Math.max(1, Math.min(60, Number($('tables').value) || 8));
+    var trial = { expiresAt: Date.now() + 3 * 24 * 3600 * 1000, startedAt: Date.now(), plan: 'trial' };
+    var snap = {
+      k: 'state', v: 1, ts: Date.now(), dev: 'onboarding',
+      settings: {
+        name: name, tagline: $('tagline').value.trim() || 'منيو المطعم', phone: $('phone').value.trim(),
+        address: $('address').value.trim(), currency: 'ج.م', taxRate: 0, serviceRate: 0,
+        logo: null, tables: tables, receiptNote: 'شكرًا لزيارتكم، نتمنى نشوفكم تاني', trial: trial, demo: false
+      },
+      categories: cats, items: items, users: [], orders: [], seq: 0
+    };
+    publishAndVerify(tenant, snap).then(function () {
+      // حساب الدخول بيتعمل على السيرفر (الباسورد بيتشفر في قاعدة البيانات)
+      return fetch(CLOUD.SB_URL + '/rest/v1/rpc/staff_save', {
+        method: 'POST',
+        headers: {
+          'apikey': CLOUD.SB_KEY, 'Authorization': 'Bearer ' + CLOUD.SB_KEY,
+          'x-tenant-token': tenant, 'Content-Type': 'application/json'
         },
-        categories: cats, items: items, users: users, orders: [], seq: 0
-      };
-      return publishAndVerify(tenant, snap);
+        body: JSON.stringify({ p_token: tenant, p_id: null, p_username: uname, p_name: 'صاحب المطعم', p_role: 'owner', p_password: pass, p_active: true })
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'فشل إنشاء حساب الدخول');
+      });
     }).then(function () {
       show(tenant, name, uname, pass);
     }).catch(function (ex) {

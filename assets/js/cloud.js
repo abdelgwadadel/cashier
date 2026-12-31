@@ -150,7 +150,7 @@
       });
       var staff = (doc.users || []).map(function (u) {
         return { id: u.id, tenant_token: tenant, username: u.username, name: u.name || '',
-          role: u.role || 'cashier', salt: u.salt || null, pass: u.pass || null, active: u.active !== false };
+          role: u.role || 'cashier', salt: u.salt || null, active: u.active !== false };
       });
       var orders = (doc.orders || []).slice(0, 120).map(mapOrder);
       return publishState(doc)   // سجل التجربة + نسخة كاملة
@@ -169,7 +169,7 @@
         rest('pos_state' + q + '&select=doc&limit=1'),
         rest('categories' + q + '&select=*&order=sort.asc'),
         rest('items' + q + '&select=*&order=sort.asc'),
-        rest('staff' + q + '&select=*'),
+        rest('staff' + q + '&select=id,username,name,role,active,salt'),
         rest('orders' + q + '&select=*&order=created_at.desc&limit=200')
       ]).then(function (r) {
         var st = (r[0] && r[0][0] && r[0][0].doc) || null;
