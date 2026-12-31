@@ -218,6 +218,20 @@
       if (order) CLOUD.publishEvent({ k: 'upd', id: order.id, status: order.status, payment: order.payment, closedAt: order.closedAt, dev: dev });
     },
     publishState: publishState,
+    uploadImage: function (blob) {
+      var name = T + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+      return fetch(CLOUD.SB_URL + '/storage/v1/object/media/' + name, {
+        method: 'POST',
+        headers: {
+          'apikey': CLOUD.SB_KEY, 'Authorization': 'Bearer ' + CLOUD.SB_KEY,
+          'x-tenant-token': T, 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'true'
+        },
+        body: blob
+      }).then(function (r) {
+        if (!r.ok) throw new Error('upload failed ' + r.status);
+        return CLOUD.SB_URL + '/storage/v1/object/public/media/' + name;
+      });
+    },
     trial: function () { return (DB.get().settings || {}).trial || null; },
     expired: function () { var t = global.Tenant.trial(); return !!(t && t.expiresAt && Date.now() > t.expiresAt); }
   };

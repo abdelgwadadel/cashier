@@ -183,7 +183,14 @@
           var c = document.createElement('canvas');
           c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          cb(c.toDataURL('image/jpeg', 0.78));
+          if (window.Tenant && Tenant.enabled && Tenant.uploadImage && c.toBlob) {
+            c.toBlob(function (blob) {
+              if (!blob) return cb(c.toDataURL('image/jpeg', 0.78));
+              Tenant.uploadImage(blob).then(cb).catch(function () { cb(c.toDataURL('image/jpeg', 0.78)); });
+            }, 'image/jpeg', 0.8);
+          } else {
+            cb(c.toDataURL('image/jpeg', 0.78));
+          }
         };
         img.src = e.target.result;
       };

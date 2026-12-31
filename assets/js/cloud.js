@@ -45,7 +45,13 @@
       return rest('pos_state', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-        body: { tenant_token: tenant, doc: obj, ts: obj.ts || Date.now() }
+        body: {
+          tenant_token: tenant, doc: obj, ts: obj.ts || Date.now(),
+          trial_ends_at: (function () {
+            var t = obj && obj.settings && obj.settings.trial;
+            return t && t.expiresAt ? new Date(t.expiresAt).toISOString() : null;
+          })()
+        }
       }).catch(function (e) { console.warn('state publish failed', e.message); });
     }
 
@@ -54,7 +60,13 @@
       return rest('pos_events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-        body: { tenant_token: tenant, doc: obj, ts: obj.ts || Date.now() }
+        body: {
+          tenant_token: tenant, doc: obj, ts: obj.ts || Date.now(),
+          trial_ends_at: (function () {
+            var t = obj && obj.settings && obj.settings.trial;
+            return t && t.expiresAt ? new Date(t.expiresAt).toISOString() : null;
+          })()
+        }
       }).catch(function (e) { console.warn('event publish failed', e.message); });
     }
 
@@ -126,6 +138,8 @@
   var main = api(TENANT);
 
   global.CLOUD = {
+    SB_URL: SB_URL,
+    SB_KEY: SB_KEY,
     tenant: TENANT,
     enabled: !!TENANT,
     connect: main.connect,
