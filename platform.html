@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة إدارة كاشير</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1F5E52">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F5E52'/%3E%3Ctext x='32' y='45' font-size='38' font-family='sans-serif' fill='white' text-anchor='middle'%3E%D9%86%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  .wrap{max-width:1080px;margin:0 auto;padding:22px 18px 60px}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+  .top .brand-mark{width:40px;height:40px;border-radius:12px;font-size:18px}
+  .top b{font-size:17px}
+  .top span{font-size:12.5px;color:var(--muted);display:block}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 1px 3px rgba(29,26,22,.05);margin-bottom:14px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:6px;font-weight:600}
+  .field input{width:100%;height:44px;border:1px solid var(--line2);border-radius:11px;padding:0 12px;font-size:14.5px;font-family:inherit}
+  .err{display:none;background:#FDECEA;color:#B4453C;font-size:13px;padding:10px 12px;border-radius:10px;margin-bottom:12px}
+  .err.show{display:block}
+  .tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+  .tbl th{text-align:right;font-size:12px;color:var(--muted);font-weight:600;padding:10px 8px;border-bottom:1px solid var(--line)}
+  .tbl td{padding:11px 8px;border-bottom:1px solid var(--line)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap}
+  .acts button{height:32px;padding:0 10px;font-size:12px;border-radius:8px;border:1px solid var(--line2);background:#fff;cursor:pointer;font-family:inherit}
+  .acts button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .pill{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px}
+  .pill.ok{background:var(--brand-soft);color:var(--brand)}
+  .pill.warn{background:#FFF4E5;color:#B26A00}
+  .pill.bad{background:#FDECEA;color:#B4453C}
+  .search{height:42px;border:1px solid var(--line2);border-radius:11px;padding:0 12px;width:100%;max-width:320px;font-family:inherit}
+  .bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand-mark">ن</div>
+    <div><b>لوحة إدارة كاشير</b><span>تفعيل الحسابات بعد الدفع</span></div>
+    <button class="btn btn-outline btn-sm" id="logout" style="margin-inline-start:auto;display:none">خروج</button>
+  </div>
+
+  <div class="err" id="err"></div>
+
+  <div id="auth">
+    <div class="card" id="loginBox">
+      <h2 style="font-size:16.5px;margin:0 0 12px">دخول الإدارة</h2>
+      <div class="field"><label>اسم المستخدم</label><input id="u" autocomplete="username"></div>
+      <div class="field"><label>الباسورد</label><input id="p" type="password" autocomplete="current-password"></div>
+      <button class="btn btn-primary btn-block" id="go">دخول</button>
+      <div style="text-align:center;margin-top:12px;font-size:12.5px"><a href="#" id="firstTime" style="color:var(--muted)">أول مرة؟ إعداد حساب الإدارة</a></div>
+    </div>
+    <div class="card" id="setupBox" style="display:none">
+      <h2 style="font-size:16.5px;margin:0 0 12px">إعداد حساب الإدارة (مرة واحدة)</h2>
+      <div class="field"><label>اسم المستخدم</label><input id="su" value="admin"></div>
+      <div class="field"><label>الباسورد</label><input id="sp" type="password"></div>
+      <button class="btn btn-primary btn-block" id="setupGo">إنشاء الحساب</button>
+    </div>
+  </div>
+
+  <div id="panel" style="display:none">
+    <div class="card">
+      <div class="bar">
+        <input class="search" id="q" placeholder="دوّر باسم المطعم أو التوكن...">
+        <span style="font-size:13px;color:var(--muted)" id="count"></span>
+      </div>
+      <div style="overflow:auto"><table class="tbl" id="tbl"></table></div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/store.js"></script>
+<script src="assets/js/supabase.min.js"></script>
+<script src="assets/js/cloud.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'pos_platform_session';
+  var rows = [];
+
+  function rpc(fn, body) {
+    return fetch(CLOUD.SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { 'apikey': CLOUD.SB_KEY, 'Authorization': 'Bearer ' + CLOUD.SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    }).then(function (r) { if (!r.ok) throw new Error('rpc ' + r.status); return r.json(); });
+  }
+
+  function err(msg) { var e = $('err'); e.textContent = msg; e.classList.add('show'); }
+  function clearErr() { $('err').classList.remove('show'); }
+
+  function session() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+
+  function showPanel() {
+    $('auth').style.display = 'none';
+    $('panel').style.display = 'block';
+    $('logout').style.display = 'inline-flex';
+    load();
+  }
+
+  function load() {
+    var s = session();
+    if (!s) return;
+    rpc('admin_list', { p_session: s.token }).then(function (list) {
+      rows = list || [];
+      $('count').textContent = rows.length + ' مطعم';
+      draw();
+    }).catch(function (e) { err('مش قادر أجيب القائمة: ' + e.message); });
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '-';
+    var d = new Date(iso);
+    return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function stateOf(r) {
+    if (!r.trial_ends_at) return { cls: 'warn', txt: 'بدون تاريخ' };
+    var left = new Date(r.trial_ends_at).getTime() - Date.now();
+    if (left < 0) return { cls: 'bad', txt: 'منتهي' };
+    var days = Math.ceil(left / 864e5);
+    if (r.plan && r.plan !== 'trial') return { cls: 'ok', txt: 'مفعّل · باقي ' + days + ' يوم' };
+    return { cls: 'warn', txt: 'تجربة · باقي ' + days + ' يوم' };
+  }
+
+  function draw() {
+    var q = ($('q').value || '').trim().toLowerCase();
+    var list = rows.filter(function (r) {
+      return !q || (r.name || '').toLowerCase().indexOf(q) > -1 || (r.tenant_token || '').indexOf(q) > -1 || (r.phone || '').indexOf(q) > -1;
+    });
+    $('tbl').innerHTML = '<thead><tr><th>المطعم</th><th class="hide-sm">التليفون</th><th>الحالة</th><th class="hide-sm">آخر نشاط</th><th>طلبات / أصناف</th><th>تفعيل</th></tr></thead><tbody>' +
+      (list.map(function (r) {
+        var st = stateOf(r);
+        return '<tr><td><b>' + (r.name || '(بدون اسم)') + '</b><div style="font-size:11px;color:var(--muted);direction:ltr;text-align:right">' + r.tenant_token + '</div></td>' +
+          '<td class="hide-sm">' + (r.phone || '-') + '</td>' +
+          '<td><span class="pill ' + st.cls + '">' + st.txt + '</span><div style="font-size:11px;color:var(--muted);margin-top:3px">لحد ' + fmtDate(r.trial_ends_at) + '</div></td>' +
+          '<td class="hide-sm">' + fmtDate(r.last_seen) + '</td>' +
+          '<td>' + r.orders_count + ' / ' + r.items_count + '</td>' +
+          '<td><div class="acts">' +
+            '<button data-act="30" data-t="' + r.tenant_token + '">+30 يوم</button>' +
+            '<button data-act="90" data-t="' + r.tenant_token + '">+90 يوم</button>' +
+            '<button data-act="365" data-t="' + r.tenant_token + '">سنة</button>' +
+            '<button data-act="life" data-t="' + r.tenant_token + '">مدى الحياة</button>' +
+            '<button data-act="block" data-t="' + r.tenant_token + '">إيقاف</button>' +
+          '</div></td></tr>';
+      }).join('') || '<tr><td colspan="6" class="empty">مفيش مطاعم لسه</td></tr>') + '</tbody>';
+
+    $('tbl').querySelectorAll('button[data-act]').forEach(function (b) {
+      b.onclick = function () { act(b.dataset.act, b.dataset.t, b); };
+    });
+  }
+
+  function act(kind, token, btn) {
+    var s = session(); if (!s) return;
+    clearErr();
+    btn.disabled = true;
+    var p;
+    if (kind === 'block') {
+      if (!confirm('إيقاف المطعم ده؟ مش هيقدر يحفظ أي حاجة.')) { btn.disabled = false; return; }
+      p = rpc('admin_block', { p_session: s.token, p_token: token });
+    } else {
+      var days = kind === 'life' ? 36500 : Number(kind);
+      var plan = kind === 'life' ? 'lifetime' : 'monthly';
+      p = rpc('admin_activate', { p_session: s.token, p_token: token, p_days: days, p_plan: plan });
+    }
+    p.then(function (res) {
+      btn.disabled = false;
+      if (!res || !res.ok) return err((res && res.error) || 'فشل التفعيل');
+      load();
+    }).catch(function (e) { btn.disabled = false; err('فشل: ' + e.message); });
+  }
+
+  $('go').onclick = function () {
+    clearErr();
+    var u = $('u').value.trim(), p = $('p').value;
+    if (!u || !p) return err('اكتب الاسم والباسورد');
+    rpc('admin_login', { p_username: u, p_password: p }).then(function (res) {
+      if (!res || !res.ok) return err((res && res.error) || 'الاسم أو الباسورد غلط');
+      localStorage.setItem(KEY, JSON.stringify({ token: res.session, exp: Date.parse(res.expires_at) || (Date.now() + 12 * 3600e3) }));
+      showPanel();
+    }).catch(function (e) { err('مش قادر أدخل: ' + e.message); });
+  };
+
+  $('firstTime').onclick = function (e) {
+    e.preventDefault();
+    $('loginBox').style.display = 'none';
+    $('setupBox').style.display = 'block';
+  };
+
+  $('setupGo').onclick = function () {
+    clearErr();
+    var u = $('su').value.trim(), p = $('sp').value;
+    if (!u || p.length < 6) return err('الباسورد ٦ حروف على الأقل');
+    rpc('admin_setup', { p_username: u, p_password: p }).then(function (res) {
+      if (!res || !res.ok) return err((res && res.error) || 'فشل الإعداد');
+      return rpc('admin_login', { p_username: u, p_password: p });
+    }).then(function (res) {
+      if (!res || !res.ok) return err((res && res.error) || 'اتعمل الحساب، سجّل دخول');
+      localStorage.setItem(KEY, JSON.stringify({ token: res.session, exp: Date.parse(res.expires_at) || (Date.now() + 12 * 3600e3) }));
+      showPanel();
+    }).catch(function (e) { err('مش قادر: ' + e.message); });
+  };
+
+  $('logout').onclick = function () { localStorage.removeItem(KEY); location.reload(); };
+  $('q').oninput = draw;
+
+  var s = session();
+  if (s && s.exp > Date.now()) showPanel();
+})();
+</script>
+</body>
+</html>
