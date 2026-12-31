@@ -320,6 +320,7 @@ img{display:block;max-width:100%}
 @media (max-width:640px){
   .top-in{padding:10px 12px;gap:8px;flex-wrap:wrap}
   .brand{flex:0 1 auto;min-width:0}
+  .top .brand-mark{flex:0 0 auto}
   .brand-txt{min-width:0}
   .brand-name{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .brand-sub{display:none}
