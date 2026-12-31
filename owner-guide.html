@@ -8,7 +8,15 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F5E52'/%3E%3Ctext x='32' y='45' font-size='38' font-family='sans-serif' fill='white' text-anchor='middle'%3E%D9%86%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/app.css">
 <style>
+  html,body{overflow-x:hidden}
   .wrap{max-width:860px;margin:0 auto;padding:26px 18px 70px}
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{min-width:100%}
+  .ex{display:grid;gap:6px;margin-top:4px}
+  .ex .r{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:5px 0;border-bottom:1px dashed var(--line2)}
+  .ex .r:last-child{border:0;font-weight:700}
+  .ex .r span:first-child{color:var(--ink2)}
+  .ex .r span:last-child{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
   .hero{background:linear-gradient(160deg,#1F5E52,#2C7A69);color:#fff;border-radius:22px;padding:26px 22px;margin-bottom:18px}
   .hero .k{font-size:12.5px;opacity:.85;letter-spacing:.5px}
   .hero h1{font-size:25px;margin:6px 0 8px;line-height:1.35}
@@ -81,7 +89,7 @@
   <div class="card" style="margin-top:14px">
     <h2>الأرقام بتتحسب إزاي</h2>
     <p class="sub">كل رقم على الشاشة جاي من معادلة واحدة ثابتة — مفيش تقدير مخفي.</p>
-    <table>
+    <div class="tw"><table>
       <thead><tr><th>اللي بتشوفه</th><th>طريقة الحساب</th></tr></thead>
       <tbody>
         <tr><td>الخام</td><td>سعر خام الصنف × الكمية المباعة</td></tr>
@@ -93,16 +101,28 @@
         <tr><td>المتوقع في الدرج</td><td>فلوس البداية + كاش الشفت − المصروف من الدرج</td></tr>
         <tr><td>الفرق</td><td>اللي عدّيته − المتوقع (عجز أو زيادة)</td></tr>
       </tbody>
-    </table>
+    </table></div>
     <div class="sum" style="margin-top:14px">
-      <b>مثال يوم:</b><br>
-      مبيعات اليوم <b>1,000 ج.م</b> · خام <b>300 ج.م</b> · هالك 8% يعني <b>24 ج.م</b> · ثابت <b>660 ج.م</b><br>
-      التكلفة الحقيقية <b>984 ج.م</b> (300 + 24 + 660) · صافي الربح <b>16 ج.م</b>
+      <b>مثال يوم كامل</b>
+      <div class="ex">
+        <div class="r"><span>مبيعات اليوم</span><span>1,000 ج.م</span></div>
+        <div class="r"><span>خام المكونات</span><span>300 ج.م</span></div>
+        <div class="r"><span>هالك 8% من الخام</span><span>24 ج.م</span></div>
+        <div class="r"><span>تكاليف ثابتة (عمالة وكهربا)</span><span>660 ج.م</span></div>
+        <div class="r"><span>التكلفة الحقيقية</span><span>984 ج.م</span></div>
+        <div class="r"><span>صافي الربح</span><span>16 ج.م</span></div>
+      </div>
     </div>
     <div class="sum" style="margin-top:10px">
-      <b>مثال الدرج:</b><br>
-      بداية <b>500 ج.م</b> + كاش الشفت <b>1,450 ج.م</b> − مصروف <b>100 ج.م</b> → المتوقع <b>1,850 ج.م</b><br>
-      عدّيت <b>1,830 ج.م</b> → <b>عجز 20 ج.م</b>
+      <b>مثال تسليم الدرج</b>
+      <div class="ex">
+        <div class="r"><span>فلوس البداية</span><span>500 ج.م</span></div>
+        <div class="r"><span>كاش الشفت</span><span>1,450 ج.م</span></div>
+        <div class="r"><span>مصروف من الدرج</span><span>100 ج.م</span></div>
+        <div class="r"><span>المتوقع في الدرج</span><span>1,850 ج.م</span></div>
+        <div class="r"><span>اللي عدّيته</span><span>1,830 ج.م</span></div>
+        <div class="r"><span>الفرق</span><span>عجز 20 ج.م</span></div>
+      </div>
     </div>
   </div>
 
