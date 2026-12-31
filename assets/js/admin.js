@@ -97,10 +97,10 @@
       }
       out.innerHTML =
         '<div class="stats" style="margin-bottom:14px">' +
-          '<div class="stat"><span>إجمالي المبيعات</span><b>' + DB.price(s.total || 0) + '</b></div>' +
-          '<div class="stat"><span>عدد الفواتير</span><b>' + (s.orders || 0) + '</b></div>' +
-          '<div class="stat"><span>متوسط الفاتورة</span><b>' + DB.price(s.avg || 0) + '</b></div>' +
-          '<div class="stat"><span>كاش / فيزا</span><b>' + DB.price(s.cash || 0) + ' / ' + DB.price(s.visa || 0) + '</b></div>' +
+          stat('إجمالي المبيعات', DB.price(s.total || 0), (s.orders || 0) + ' فاتورة') +
+          stat('متوسط الفاتورة', DB.price(s.avg || 0), 'على الفواتير المقفولة') +
+          stat('كاش', DB.price(s.cash || 0), s.total ? Math.round(s.cash / s.total * 100) + '% من المبيعات' : '-') +
+          stat('فيزا', DB.price(s.visa || 0), s.total ? Math.round(s.visa / s.total * 100) + '% من المبيعات' : '-') +
         '</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" id="histCols">' +
           '<div><b style="display:block;margin-bottom:8px">أفضل الأصناف</b>' +
