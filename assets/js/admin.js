@@ -31,6 +31,17 @@
         '</div>' +
         '<div class="card"><div class="card-head"><h3>الفواتير</h3><span id="repCount"></span></div>' +
           '<div class="card-body" style="overflow:auto"><table class="tbl" id="repTable"></table></div></div>' +
+        (window.Tenant && Tenant.enabled ?
+          '<div class="card" id="histCard"><div class="card-head"><h3>تقرير بفترة (من السيرفر)</h3><span>كل الفواتير المقفولة</span></div>' +
+            '<div class="card-body">' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:14px">' +
+                '<div class="field" style="margin:0"><label>من</label><input type="date" id="hFrom"></div>' +
+                '<div class="field" style="margin:0"><label>إلى</label><input type="date" id="hTo"></div>' +
+                '<button class="btn btn-primary btn-sm" id="hGo">اعرض التقرير</button>' +
+                '<button class="btn btn-outline btn-sm" id="hCsv">تنزيل CSV</button>' +
+              '</div>' +
+              '<div id="hOut" style="font-size:13.5px;color:var(--ink2)">اختار الفترة واضغط اعرض.</div>' +
+            '</div></div>' : '') +
       '</div>';
     UI.$('pTabs').addEventListener('click', function (e) {
       var b = e.target.closest('[data-p]'); if (!b) return;
@@ -42,7 +53,72 @@
       var r = fmtRange(), st = DB.stats(r.from, r.to);
       Print.report(labelFor(), st.orders.slice(0, 200), st, DB.settings());
     };
+    if (window.Tenant && Tenant.enabled) {
+      var today = new Date();
+      var iso = function (d) { return d.toISOString().slice(0, 10); };
+      UI.$('hFrom').value = iso(new Date(today.getTime() - 29 * 864e5));
+      UI.$('hTo').value = iso(today);
+      UI.$('hGo').onclick = function () { histReport(false); };
+      UI.$('hCsv').onclick = function () { histReport(true); };
+    }
     reportsRefresh(DB.get());
+  }
+
+  /* تقرير تاريخي من السيرفر (SQL) */
+  var histRows = [];
+  function histReport(asCsv) {
+    var from = UI.$('hFrom').value, to = UI.$('hTo').value;
+    if (!from || !to) return UI.toast('اختار التاريخين');
+    var out = UI.$('hOut');
+    out.innerHTML = 'بنجيب البيانات...';
+    var pFrom = new Date(from + 'T00:00:00').toISOString();
+    var pTo = new Date(new Date(to + 'T00:00:00').getTime() + 864e5).toISOString();
+    function rpc(fn, body) {
+      return fetch(CLOUD.SB_URL + '/rest/v1/rpc/' + fn, {
+        method: 'POST',
+        headers: { apikey: CLOUD.SB_KEY, Authorization: 'Bearer ' + CLOUD.SB_KEY,
+          'x-tenant-token': CLOUD.tenant, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      }).then(function (r) { return r.json(); });
+    }
+    Promise.all([
+      rpc('report_sales', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo }),
+      rpc('report_top_items', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo, p_limit: 20 }),
+      rpc('report_daily', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo })
+    ]).then(function (res) {
+      var s = res[0] || {}, top = res[1] || [], daily = res[2] || [];
+      histRows = top;
+      if (asCsv) {
+        var csv = 'الصنف,الكمية,الإيراد\n' + top.map(function (t) { return [t.name, t.qty, t.revenue].join(','); }).join('\n');
+        var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'report-' + from + '_' + to + '.csv'; a.click();
+        return;
+      }
+      out.innerHTML =
+        '<div class="stats" style="margin-bottom:14px">' +
+          '<div class="stat"><span>إجمالي المبيعات</span><b>' + DB.price(s.total || 0) + '</b></div>' +
+          '<div class="stat"><span>عدد الفواتير</span><b>' + (s.orders || 0) + '</b></div>' +
+          '<div class="stat"><span>متوسط الفاتورة</span><b>' + DB.price(s.avg || 0) + '</b></div>' +
+          '<div class="stat"><span>كاش / فيزا</span><b>' + DB.price(s.cash || 0) + ' / ' + DB.price(s.visa || 0) + '</b></div>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" id="histCols">' +
+          '<div><b style="display:block;margin-bottom:8px">أفضل الأصناف</b>' +
+            '<table class="tbl"><thead><tr><th>الصنف</th><th>الكمية</th><th>الإيراد</th></tr></thead><tbody>' +
+            (top.length ? top.map(function (t) {
+              return '<tr><td>' + UI.esc(t.name || '') + '</td><td>' + t.qty + '</td><td>' + DB.price(t.revenue) + '</td></tr>';
+            }).join('') : '<tr><td colspan="3">مفيش بيانات في الفترة دي</td></tr>') +
+            '</tbody></table></div>' +
+          '<div><b style="display:block;margin-bottom:8px">مبيعات يوم بيوم</b>' +
+            '<table class="tbl"><thead><tr><th>اليوم</th><th>فواتير</th><th>إجمالي</th></tr></thead><tbody>' +
+            (daily.length ? daily.map(function (d) {
+              return '<tr><td>' + d.day + '</td><td>' + d.orders + '</td><td>' + DB.price(d.total) + '</td></tr>';
+            }).join('') : '<tr><td colspan="3">مفيش بيانات</td></tr>') +
+            '</tbody></table></div>' +
+        '</div>';
+    }).catch(function (e) {
+      out.innerHTML = '<div class="err show">مش قادر أجيب التقرير: ' + (e.message || e) + '</div>';
+    });
   }
 
   function labelFor() {

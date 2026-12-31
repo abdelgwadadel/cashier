@@ -138,7 +138,14 @@
         closed_at: o.closedAt ? iso(o.closedAt) : null };
     }
 
-    function insertOrder(o) { return upsert('orders', [mapOrder(o)]); }
+    function insertOrder(o) {
+      var lines = (o.items || []).map(function (l, i) {
+        return { id: o.id + '-' + (i + 1), tenant_token: tenant, order_id: o.id, item_id: l.id || null,
+          name: l.name || '', price: Number(l.price) || 0, qty: Number(l.qty) || 1, note: l.note || '',
+          created_at: iso(o.createdAt || Date.now()) };
+      });
+      return upsert('orders', [mapOrder(o)]).then(function () { return upsert('order_lines', lines); });
+    }
 
     function syncRows(doc) {
       if (!tenant || !doc) return Promise.resolve(null);
