@@ -153,7 +153,6 @@
       var items = (doc.items || []).map(function (it, i) {
         return { id: it.id, tenant_token: tenant, category_id: it.cat || null, name: it.name,
           description: it.desc || '', price: Number(it.price) || 0, stock: Number(it.stock) || 0,
-          cost: Number(it.cost) || 0,
           image: it.img || null, active: it.hidden ? false : true, sort: i };
       });
       var staff = (doc.users || []).map(function (u) {
