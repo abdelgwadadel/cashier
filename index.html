@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>المنيو</title>
+<meta name="theme-color" content="#1F5E52">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F5E52'/%3E%3Ctext x='32' y='45' font-size='38' font-family='sans-serif' fill='white' text-anchor='middle'%3E%D9%86%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<div class="menu-wrap">
+  <header class="menu-top">
+    <div class="menu-top-in">
+      <div class="brand">
+        <div class="brand-mark" id="brandMark">ن</div>
+        <div class="brand-txt">
+          <div class="brand-name" id="brandName">مطعم النخيل</div>
+          <div class="brand-sub" id="brandSub">مشويات ومأكولات شرقية</div>
+        </div>
+        <div class="table-pill"><b id="tableNo">1</b><span>طرابيزة</span></div>
+      </div>
+      <div class="search">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#1D1A16" stroke-width="2">
+          <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input id="q" type="search" placeholder="ابحث في المنيو" autocomplete="off">
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+  <main id="menuBody"></main>
+</div>
+
+<div class="cartbar" id="cartbar">
+  <div class="cartbar-in">
+    <div class="cartbar-meta">
+      <b id="cartCount">0 صنف</b>
+      <span id="cartTotal">0 ج.م</span>
+    </div>
+    <button class="btn" id="openCart">عرض الطلب</button>
+  </div>
+</div>
+
+<div class="sheet" id="cartSheet">
+  <div class="sheet-bg" data-close></div>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3>طلبك</h3>
+      <button class="close-x" data-close aria-label="إغلاق">✕</button>
+    </div>
+    <div class="sheet-body" id="cartBody"></div>
+    <div class="sheet-foot">
+      <textarea class="note-input" id="note" placeholder="ملاحظات للمطبخ (اختياري): بدون بصل، حار..." rows="2"></textarea>
+      <div class="total-row"><span>الإجمالي</span><b id="cartSum">0 ج.م</b></div>
+      <button class="btn btn-primary btn-block" id="sendOrder">إرسال الطلب للمطبخ</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/menu.js"></script>
+</body>
+</html>
