@@ -47,7 +47,14 @@
     };
   }
 
-  function publishState() { if (!isMenu) CLOUD.syncRows(snapshot()); }
+  function publishState() {
+    if (isMenu) return;
+    var doc = snapshot();
+    var db = DB.get();
+    doc.orders = db.orders.slice(0, 120);   // الطلبات كاملة للجداول العلائقية
+    doc.users = db.users || [];
+    CLOUD.syncRows(doc);
+  }
   function schedulePublish() {
     if (isMenu || applying) return;
     clearTimeout(pubTimer);
