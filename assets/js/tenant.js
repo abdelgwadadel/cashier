@@ -216,7 +216,10 @@
         if (doc) { applyDoc(doc); flush(); }
         var lastOrder = 0;
         DB.get().orders.forEach(function (o) { lastOrder = Math.max(lastOrder, o.createdAt || 0); });
-        setInterval(function () {
+        if (CLOUD.realtime) {
+          CLOUD.realtime(function () { pullNow(); });
+        }
+        function pullNow() {
           if (document.hidden) return;
           CLOUD.pullNewOrders(lastOrder + 1).then(function (list) {
             if (!list || !list.length) return;
@@ -225,7 +228,8 @@
               if (!DB.get().orders.some(function (x) { return x.id === o.id; })) applyOrderEvent(o);
             });
           });
-        }, 3000);
+        }
+        setInterval(pullNow, 8000);   // شبكة أمان لو التنبيه اللحظي ماجاش
       });
     }).then(function () {
       CLOUD.hello(dev);              // لو الكاشير شغال هيرد بنسخة كاملة
@@ -250,7 +254,12 @@
     tenant: T,
     isReady: isReady,
     whenReady: whenReady,
-    publishOrder: function (order) { if (order) CLOUD.insertOrder(order); },
+    publishOrder: function (order) {
+      if (!order) return;
+      CLOUD.insertOrder(order).then(function () {
+        if (CLOUD.signal) CLOUD.signal({ id: order.id, t: Date.now() });
+      });
+    },
     publishUpd: function (order) {
       if (order) CLOUD.publishEvent({ k: 'upd', id: order.id, status: order.status, payment: order.payment, closedAt: order.closedAt, dev: dev });
     },

@@ -196,7 +196,7 @@
     function pullNewOrders(sinceMs) {
       if (!tenant) return Promise.resolve([]);
       return rest('orders?tenant_token=eq.' + encodeURIComponent(tenant) +
-        '&created_at=gt.' + encodeURIComponent(new Date(sinceMs).toISOString()) +
+        '&created_at=gt.' + encodeURIComponent(new Date(Math.max(0, sinceMs - 45000)).toISOString()) +
         '&order=created_at.asc&limit=30&select=*')
         .then(function (rows) {
           return (rows || []).map(function (o) {
@@ -207,6 +207,39 @@
               closedAt: o.closed_at ? new Date(o.closed_at).getTime() : null };
           });
         }).catch(function () { return []; });
+    }
+
+
+    /* ---------- تنبيه لحظي (Realtime broadcast) ---------- */
+    var rt = null, rtChannel = null, rtReady = false, rtPending = [];
+
+    function realtime(onSignal) {
+      if (!tenant || !window.supabase || !window.supabase.createClient) return null;
+      try {
+        if (!rt) rt = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+        if (rtChannel) return rtChannel;
+        rtChannel = rt.channel('pos-' + tenant, { config: { broadcast: { self: false } } });
+        rtChannel.on('broadcast', { event: 'order' }, function (msg) {
+          try { onSignal(msg && msg.payload ? msg.payload : {}); } catch (e) { }
+        });
+        rtChannel.subscribe(function (status) {
+          if (status === 'joined') {
+            rtReady = true;
+            rtPending.splice(0).forEach(function (p) { try { rtChannel.send({ type: 'broadcast', event: 'order', payload: p }); } catch (e) { } });
+          }
+        });
+        return rtChannel;
+      } catch (e) { return null; }
+    }
+
+    function signal(payload) {
+      payload = payload || {};
+      try {
+        if (!rtChannel) realtime(function () { });
+        if (!rtChannel) return;
+        if (rtReady) rtChannel.send({ type: 'broadcast', event: 'order', payload: payload });
+        else rtPending.push(payload);
+      } catch (e) { }
     }
 
     return {
@@ -220,6 +253,8 @@
       loadRows: loadRows,
       pullNewOrders: pullNewOrders,
       insertOrder: insertOrder,
+      realtime: realtime,
+      signal: signal,
       pullState: pullState,
       hello: function () { return publishEvent({ k: 'hello', ts: Date.now() }); },
       verify: function (obj, timeoutMs) {
@@ -254,6 +289,8 @@
     loadRows: main.loadRows,
     pullNewOrders: main.pullNewOrders,
     insertOrder: main.insertOrder,
+    realtime: main.realtime,
+    signal: main.signal,
     pullState: main.pullState,
     onState: main.onState,
     onEvent: main.onEvent,
