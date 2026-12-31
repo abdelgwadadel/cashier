@@ -41,9 +41,9 @@
   }
 
   var ROLES = {
-    owner: { label: 'مالك', rank: 3, can: ['orders', 'reports', 'items', 'staff', 'qr', 'settings', 'cancel', 'discount'] },
-    manager: { label: 'مدير', rank: 2, can: ['orders', 'reports', 'items', 'staff', 'qr', 'settings', 'cancel'] },
-    cashier: { label: 'كاشير', rank: 1, can: ['orders', 'cancel'] }
+    owner: { label: 'مالك', rank: 3, can: ['orders', 'reports', 'items', 'staff', 'qr', 'settings', 'cancel', 'discount', 'owner_panel', 'shift', 'stock'] },
+    manager: { label: 'مدير', rank: 2, can: ['orders', 'reports', 'items', 'staff', 'qr', 'settings', 'cancel', 'shift', 'stock'] },
+    cashier: { label: 'كاشير', rank: 1, can: ['orders', 'cancel', 'shift'] }
   };
 
   var Auth = {

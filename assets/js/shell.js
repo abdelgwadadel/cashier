@@ -7,6 +7,9 @@
   var ROUTES = [
     { id: 'orders', label: 'الطلبات', perm: 'orders', render: function (v) { Cashier.render(v); } },
     { id: 'reports', label: 'التقارير', perm: 'reports', render: function (v) { Admin.reports(v); } },
+    { id: 'owner', label: 'المالك', perm: 'owner_panel', render: function (v) { Owner.render(v); } },
+    { id: 'shift', label: 'الشفت', perm: 'shift', render: function (v) { Ops.shift(v); } },
+    { id: 'stock', label: 'المخزون', perm: 'stock', render: function (v) { Ops.stock(v); } },
     { id: 'items', label: 'الأصناف', perm: 'items', render: function (v) { Admin.items(v); } },
     { id: 'staff', label: 'الموظفين', perm: 'staff', render: function (v) { Admin.staff(v); } },
     { id: 'qr', label: 'QR الطرابيزات', perm: 'qr', render: function (v) { Admin.qr(v); } },

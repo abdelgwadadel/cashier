@@ -37,8 +37,11 @@
         currency: 'ج.م', taxRate: 0, serviceRate: 0,
         logo: null, tables: 8, receiptNote: 'شكرًا لزيارتكم، نتمنى نشوفكم تاني',
         demo: false, sync: { enabled: false, channel: '' },
+        costs: { wastePct: 5, laborDaily: 0, utilitiesDaily: 0, otherDaily: 0 },
+        ownerPin: null,
         installedAt: Date.now()
       },
+      shifts: [], waste: [], stockMoves: [],
       users: [],
       categories: [], items: [], orders: [], seq: 0,
       meta: { lastBackupAt: null }
@@ -54,6 +57,8 @@
       var db = JSON.parse(raw);
       if (!db || db.v !== 2) return blank();
       db.users = db.users || []; db.orders = db.orders || [];
+      db.shifts = db.shifts || []; db.waste = db.waste || []; db.stockMoves = db.stockMoves || [];
+      db.settings.costs = db.settings.costs || { wastePct: 5, laborDaily: 0, utilitiesDaily: 0, otherDaily: 0 };
       db.items = db.items || []; db.categories = db.categories || [];
       return db;
     } catch (e) { return blank(); }
