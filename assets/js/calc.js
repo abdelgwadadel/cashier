@@ -30,6 +30,19 @@
     return null;
   }
 
+  /* نسبة المساهمة من المنيو نفسه (بتتستخدم في نقطة التعادل لما مفيش مبيعات كفاية) */
+  function menuCmRatio(db, wastePct) {
+    var list = (db && db.items) || [];
+    var sum = 0, n = 0;
+    list.forEach(function (it) {
+      var price = num(it.price), cost = num(it.cost);
+      if (price <= 0 || cost <= 0) return;
+      var r = (price - cost * (1 + num(wastePct) / 100)) / price;
+      if (r > 0) { sum += r; n++; }
+    });
+    return n ? sum / n : 0;
+  }
+
   /* قيمة الهالك المسجل في فترة */
   function wasteTotal(db, from, to) {
     return ((db && db.waste) || []).reduce(function (s, w) {
@@ -93,7 +106,10 @@
     var netProfit = revenue - ingredient - prepWaste - overhead - loggedWaste;
     var contribution = revenue - ingredient - prepWaste;
     var cmRatio = revenue > 0 ? contribution / revenue : 0;
-    var breakEven = cmRatio > 0 ? overhead / cmRatio : 0;
+    var menuRatio = menuCmRatio(db, c.wastePct);
+    var ratio = cmRatio > 0 ? cmRatio : menuRatio;
+    var breakEven = ratio > 0 ? overhead / ratio : 0;
+    var basis = cmRatio > 0 ? 'actual' : (menuRatio > 0 ? 'menu' : 'none');
 
     return {
       orders: closed.length,
@@ -107,6 +123,7 @@
       netProfit: netProfit,
       marginPct: revenue > 0 ? (netProfit / revenue * 100) : 0,
       breakEven: breakEven,
+      breakEvenBasis: basis,
       coveragePct: breakEven > 0 ? (revenue / breakEven * 100) : (revenue > 0 ? 100 : 0),
       dishes: dishes,
       missingCostDishes: dishes.filter(function (d) { return d.missingCost; }).map(function (d) { return d.name; })
@@ -125,6 +142,7 @@
     costs: costs,
     dailyOverhead: dailyOverhead,
     wasteTotal: wasteTotal,
+    menuCmRatio: menuCmRatio,
     day: day,
     drawer: drawer
   };

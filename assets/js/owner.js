@@ -96,13 +96,15 @@
 
         '<div class="stats">' +
           '<div class="stat"><div class="stat-label">صافي الربح</div><div class="stat-value" style="color:' + profitColor + '">' + DB.price(Math.round(d.netProfit)) + '</div>' +
-            '<div class="stat-foot">' + (d.marginPct >= 0 ? 'هامش ' : 'خسارة ') + Math.abs(d.marginPct).toFixed(1) + '% من المبيعات</div></div>' +
+            '<div class="stat-foot">' + (d.revenue > 0 ? ((d.marginPct >= 0 ? 'هامش ' : 'خسارة ') + Math.abs(d.marginPct).toFixed(1) + '% من المبيعات') : 'مفيش مبيعات في الفترة') + '</div></div>' +
           '<div class="stat"><div class="stat-label">الإيراد</div><div class="stat-value">' + DB.price(d.revenue) + '</div>' +
             '<div class="stat-foot">' + d.orders + ' فاتورة · ' + d.qty + ' وحدة</div></div>' +
           '<div class="stat"><div class="stat-label">التكلفة الحقيقية</div><div class="stat-value">' + DB.price(Math.round(d.totalCost)) + '</div>' +
             '<div class="stat-foot">خام ' + DB.price(Math.round(d.ingredient)) + ' · هالك ' + DB.price(Math.round(d.prepWaste + d.loggedWaste)) + ' · ثابت ' + DB.price(Math.round(d.overhead)) + '</div></div>' +
           '<div class="stat"><div class="stat-label">نقطة التعادل</div><div class="stat-value">' + DB.price(Math.round(d.breakEven)) + '</div>' +
-            '<div class="stat-foot">' + (d.breakEven > 0 ? (d.coveragePct >= 100 ? 'عدّيت التعادل بـ ' + Math.round(d.coveragePct - 100) + '%' : 'ناقص ' + Math.round(100 - d.coveragePct) + '%') : 'حدّد التكاليف الثابتة') + '</div></div>' +
+            '<div class="stat-foot">' + (d.breakEven > 0
+              ? ((d.breakEvenBasis === 'menu' ? 'محسوبة من منيو المكان · ' : '') + (d.coveragePct >= 100 ? 'عدّيت التعادل بـ ' + Math.round(d.coveragePct - 100) + '%' : 'ناقص ' + Math.round(100 - d.coveragePct) + '%'))
+              : (d.overhead > 0 ? 'حط تكلفة الخام للأصناف' : 'حدّد التكاليف الثابتة')) + '</div></div>' +
         '</div>' +
 
         '<div class="card"><div class="card-head"><h3>الأطباق: مين بيكسب ومين بيخسر</h3><span>مرتبة بالربح</span></div>' +
