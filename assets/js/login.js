@@ -6,7 +6,7 @@
   var mark = document.getElementById('mark');
   var params = new URLSearchParams(location.search);
 
-  function go() { location.replace('app.html'); }
+  function go() { location.replace('app.html' + (location.search || '')); }
 
   if (Auth.session()) { go(); return; }
 
@@ -155,6 +155,23 @@
     }
     startDemo();
   };
+
+  /* وضع التجربة: البيانات بتيجي من قناة المطعم، فبنستنى لحد ما توصل */
+  if (window.Tenant && Tenant.enabled && !DB.installed() && params.get('demo') !== '1') {
+    title.textContent = 'بنجيب بيانات المطعم...';
+    subtitle.textContent = 'لحظة واحدة';
+    body.innerHTML = '<div class="empty">ثانية واحدة</div>';
+    var done = false;
+    DB.on(function (db) {
+      if (done) return;
+      if (db.users && db.users.length) { done = true; renderLogin(); }
+    });
+    setTimeout(function () {
+      if (done || DB.installed()) return;
+      body.innerHTML = '<div class="err show">مش قادر أوصل لبيانات المطعم. اتأكد من النت وحدّث الصفحة.</div>';
+    }, 14000);
+    return;
+  }
 
   if (!DB.installed()) {
     if (params.get('demo') === '1') startDemo(); else renderSetup();

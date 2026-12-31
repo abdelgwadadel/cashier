@@ -1,7 +1,8 @@
 /* shell.js — الهيكل والتنقل والصلاحيات */
-(function () {
+(function boot() {
+  if (window.Tenant && !Tenant.isReady()) { Tenant.whenReady(boot); return; }
   var session = Auth.session();
-  if (!session) { location.replace('login.html'); return; }
+  if (!session) { location.replace('login.html' + (location.search || '')); return; }
 
   var ROUTES = [
     { id: 'orders', label: 'الطلبات', perm: 'orders', render: function (v) { Cashier.render(v); } },

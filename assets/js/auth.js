@@ -72,7 +72,7 @@
     },
     logout: function () {
       localStorage.removeItem(SESSION_KEY);
-      location.replace('login.html');
+      location.replace('login.html' + (location.search || ''));
     },
     can: function (action) {
       var s = Auth.session();
@@ -83,7 +83,7 @@
     guard: function (roles) {
       var s = Auth.session();
       if (!s) { location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop())); return null; }
-      if (roles && roles.indexOf(s.role) === -1) { location.replace('app.html'); return null; }
+      if (roles && roles.indexOf(s.role) === -1) { location.replace('app.html' + (location.search || '')); return null; }
       return s;
     }
   };

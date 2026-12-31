@@ -144,6 +144,7 @@
     var db = DB.get();
     var items = cart.map(function (l) { return { id: l.id, name: l.name, price: l.price, qty: l.qty }; });
     var order = DB.placeOrder({ table: Number(table), items: items, note: $('note').value.trim() });
+    if (window.Tenant && Tenant.enabled) Tenant.publishOrder(order);
     cart = []; saveCart();
     $('note').value = '';
     closeSheet();
@@ -187,5 +188,6 @@
     });
   }
 
+  if (window.Tenant && !Tenant.isReady()) { Tenant.whenReady(boot); return; }
   boot();
 })();

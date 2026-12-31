@@ -1,6 +1,7 @@
 /* store.js v2 — طبقة البيانات + الإعدادات + المستخدمين (localStorage) */
 (function (global) {
-  var KEY = 'pos_v2';
+  var TENANT = (function () { try { var t = new URLSearchParams(location.search).get('t') || ''; return /^[a-z0-9][a-z0-9-]{6,40}$/.test(t) ? t : ''; } catch (e) { return ''; } })();
+  var KEY = 'pos_v2' + (TENANT ? '_' + TENANT : '');
 
   var SEED_CATS = [
     { id: 'sand', name: 'ساندوتشات' },
