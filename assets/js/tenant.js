@@ -143,8 +143,10 @@
 
   function hoursLeft(ms) {
     var h = Math.ceil(ms / 3600000);
-    if (h >= 24) return Math.ceil(h / 24) + ' يوم';
-    return h + ' ساعة';
+    if (h >= 24) { var d = Math.ceil(h / 24); return d === 1 ? 'يوم' : (d === 2 ? 'يومين' : d + ' أيام'); }
+    if (h <= 1) return 'ساعة';
+    if (h === 2) return 'ساعتين';
+    return h + ' ساعات';
   }
 
   function trialUI() {
