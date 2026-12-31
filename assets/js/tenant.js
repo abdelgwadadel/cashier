@@ -192,8 +192,9 @@
       CLOUD.hello(dev);              // لو الكاشير شغال هيرد بنسخة كاملة
       if (DB.get().users.length) setTimeout(flush, 250);   // بيانات محلية موجودة
       setTimeout(flush, 5000);       // لو مفيش نسخة محفوظة على القناة
+      DB.on(function () { trialUI(); });
       if (!isMenu) {
-        DB.on(function () { schedulePublish(); trialUI(); });
+        DB.on(function () { schedulePublish(); });
         setInterval(publishState, 120000);
       }
     }).catch(function (e) {
