@@ -207,7 +207,7 @@
     },
 
     /* ---------- أدوات ---------- */
-    money: function (n) { return (Math.round(Number(n) || 0)).toLocaleString('en-US'); },
+    money: function (n) { var v = Math.round(Number(n) || 0); if (v === 0) v = 0; return v.toLocaleString('en-US'); },
     currency: function () { return read().settings.currency || 'ج.م'; },
     price: function (n) { return DB.money(n) + ' ' + DB.currency(); },
     todayKey: function (ts) {
