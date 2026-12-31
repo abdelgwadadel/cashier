@@ -34,6 +34,8 @@
     var r = ROUTES.filter(function (x) { return x.id === id; })[0];
     if (!r || !Auth.can(r.perm)) { r = allowed()[0]; id = r.id; }
     current = id;
+    var mods = document.getElementById('modals');
+    if (mods) mods.innerHTML = '';
     paintChrome(DB.get());
     var view = UI.$('view');
     view.innerHTML = '';
