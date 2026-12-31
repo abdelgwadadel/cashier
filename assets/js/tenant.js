@@ -120,9 +120,66 @@
     } finally { applying = false; }
   }
 
+
+  /* ---------- واجهة التجربة: تحذير قبل النهاية وحظر بعدها ---------- */
+  var WA = 'https://wa.me/201212528029?text=' + encodeURIComponent('عايز أكمّل اشتراك كاشير');
+  function injectStyle() {
+    if (document.getElementById('trialCss')) return;
+    var st = document.createElement('style');
+    st.id = 'trialCss';
+    st.textContent =
+      '.trial-bar{position:fixed;inset-inline:0;bottom:0;z-index:9000;background:#B4453C;color:#fff;' +
+      'font:600 13px/1.5 system-ui,-apple-system,sans-serif;padding:9px 14px;text-align:center;box-shadow:0 -4px 14px rgba(0,0,0,.12)}' +
+      '.trial-bar a{color:#fff;text-decoration:underline;font-weight:800}' +
+      'body.has-trial-bar{padding-bottom:44px}body.has-trial-bar .cartbar{bottom:44px}' +
+      '.trial-lock{position:fixed;inset:0;z-index:99999;background:#FAF7F2;display:grid;place-items:center;padding:24px;text-align:center}' +
+      '.trial-lock .box{max-width:420px;background:#fff;border:1px solid #E2D8CB;border-radius:18px;padding:26px 22px;' +
+      'box-shadow:0 20px 50px rgba(29,26,22,.12);font-family:system-ui,-apple-system,sans-serif}' +
+      '.trial-lock h2{font-size:19px;margin:0 0 8px;color:#1D1A16}.trial-lock p{font-size:14px;color:#4A443D;line-height:1.8;margin:0 0 18px}' +
+      '.trial-lock .b{display:inline-block;background:#1F5E52;color:#fff;text-decoration:none;font-weight:700;' +
+      'padding:12px 22px;border-radius:12px;font-size:15px}';
+    document.head.appendChild(st);
+  }
+
+  function hoursLeft(ms) {
+    var h = Math.ceil(ms / 3600000);
+    if (h >= 24) return Math.ceil(h / 24) + ' يوم';
+    return h + ' ساعة';
+  }
+
+  function trialUI() {
+    var t = (DB.get().settings || {}).trial;
+    if (!t || !t.expiresAt) return;
+    var left = t.expiresAt - Date.now();
+    if (left <= 0) return lock(t);
+    if (left < 24 * 3600 * 1000) {
+      injectStyle();
+      var bar = document.getElementById('trialBar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'trialBar'; bar.className = 'trial-bar';
+        document.body.appendChild(bar);
+        document.body.classList.add('has-trial-bar');
+      }
+      bar.innerHTML = 'تجربتك بتنتهي بعد ' + hoursLeft(left) + ' — <a href="' + WA + '" target="_blank" rel="noopener">كلّمنا عشان تكمّل</a>';
+    }
+  }
+
+  function lock(t) {
+    injectStyle();
+    if (document.getElementById('trialLock')) return;
+    var d = document.createElement('div');
+    d.id = 'trialLock'; d.className = 'trial-lock';
+    d.innerHTML = '<div class="box"><h2>انتهت فترة التجربة</h2>' +
+      '<p>التجربة المجانية خلصت. بيانات مطعمك لسه محفوظة — كلّمنا على واتساب ونفعّلك في نفس اليوم.</p>' +
+      '<a class="b" href="' + WA + '" target="_blank" rel="noopener">فعّل الاشتراك على واتساب</a></div>';
+    document.body.appendChild(d);
+  }
+
   function boot() {
     CLOUD.onState(function (snap) {
       applySnapshot(snap);
+      trialUI();
       if (snap && snap.ts > lastTs) lastTs = snap.ts;
       flush();                       // وصلتنا نسخة = القناة شغالة
     });
@@ -136,7 +193,7 @@
       if (DB.get().users.length) setTimeout(flush, 250);   // بيانات محلية موجودة
       setTimeout(flush, 5000);       // لو مفيش نسخة محفوظة على القناة
       if (!isMenu) {
-        DB.on(function () { schedulePublish(); });
+        DB.on(function () { schedulePublish(); trialUI(); });
         setInterval(publishState, 120000);
       }
     }).catch(function (e) {
@@ -144,6 +201,8 @@
       flush();
     });
     setTimeout(flush, 8000);         // ما نعلّقش الصفحة لو الشبكة بطيئة
+    setTimeout(trialUI, 2000);
+    setInterval(trialUI, 60000);
   }
 
   global.Tenant = {

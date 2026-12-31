@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ابدأ تجربة ٧ أيام — كاشير</title>
+<title>ابدأ تجربة ٣ أيام — كاشير</title>
 <meta name="theme-color" content="#1F5E52">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F5E52'/%3E%3Ctext x='32' y='45' font-size='38' font-family='sans-serif' fill='white' text-anchor='middle'%3E%D9%86%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/app.css">
@@ -53,7 +53,7 @@
 <div class="wrap">
   <div class="top">
     <div class="brand-mark">ن</div>
-    <div><b>كاشير</b><span>حساب تجربة ٧ أيام — منيو، كاشير، فواتير وتقارير</span></div>
+    <div><b>كاشير</b><span>حساب تجربة ٣ أيام — منيو، كاشير، فواتير وتقارير</span></div>
   </div>
 
   <div class="err" id="err"></div>
@@ -91,7 +91,7 @@
     </div>
 
     <button class="btn btn-primary btn-block btn-lg" id="go" type="submit">اعمل حساب التجربة</button>
-    <div style="font-size:12px;color:var(--muted);text-align:center;margin-top:10px">٧ أيام كاملة، من غير كارت ومن غير التزام.</div>
+    <div style="font-size:12px;color:var(--muted);text-align:center;margin-top:10px">٣ أيام كاملة، من غير كارت ومن غير التزام.</div>
   </form>
 
   <div class="res" id="res">
@@ -219,7 +219,7 @@
       var users = [{ id: 'u' + Date.now().toString(36), name: 'صاحب المطعم', username: uname, role: 'owner',
         salt: salt, pass: h, active: true, createdAt: Date.now() }];
       var tables = Math.max(1, Math.min(60, Number($('tables').value) || 8));
-      var trial = { expiresAt: Date.now() + 7 * 24 * 3600 * 1000, startedAt: Date.now(), plan: 'trial' };
+      var trial = { expiresAt: Date.now() + 3 * 24 * 3600 * 1000, startedAt: Date.now(), plan: 'trial' };
       var snap = {
         k: 'state', v: 1, ts: Date.now(), dev: 'onboarding',
         settings: {
@@ -306,8 +306,8 @@
     $('form').style.display = 'none';
     $('res').classList.add('show');
     $('resName').textContent = name;
-    var days = 7;
-    $('resExp').textContent = 'التجربة شغالة لحد ' + new Date(Date.now() + days * 864e5).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }) + ' — ٧ أيام من النهاردة.';
+    var days = 3;
+    $('resExp').textContent = 'التجربة شغالة لحد ' + new Date(Date.now() + days * 864e5).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }) + ' — ٣ أيام من النهاردة.';
     $('linkApp').textContent = appUrl;
     $('linkMenu').textContent = menuUrl;
     $('openApp').href = appUrl;
