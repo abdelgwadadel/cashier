@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دليل صاحب المطعم — نسختين في نظام واحد</title>
+<meta name="theme-color" content="#1F5E52">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F5E52'/%3E%3Ctext x='32' y='45' font-size='38' font-family='sans-serif' fill='white' text-anchor='middle'%3E%D9%86%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  .wrap{max-width:860px;margin:0 auto;padding:26px 18px 70px}
+  .hero{background:linear-gradient(160deg,#1F5E52,#2C7A69);color:#fff;border-radius:22px;padding:26px 22px;margin-bottom:18px}
+  .hero .k{font-size:12.5px;opacity:.85;letter-spacing:.5px}
+  .hero h1{font-size:25px;margin:6px 0 8px;line-height:1.35}
+  .hero p{margin:0;font-size:14px;opacity:.92;line-height:1.8;max-width:56ch}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow-sm);margin-bottom:14px}
+  .card h2{font-size:17px;margin:0 0 4px}
+  .card .sub{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:720px){.two{grid-template-columns:1fr}}
+  .ed{border:1px solid var(--line);border-radius:16px;padding:16px;background:#fff}
+  .ed.own{border-color:#CFE0DA;background:#F4F9F7}
+  .ed h3{font-size:15.5px;margin:0 0 2px}
+  .ed .who{font-size:12px;color:var(--muted);margin-bottom:10px}
+  .ed ul{margin:0;padding-inline-start:18px;font-size:13.5px;line-height:1.9;color:var(--ink2)}
+  .ed li::marker{color:var(--brand)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  td.n{font-variant-numeric:tabular-nums;font-weight:700}
+  .sum{background:#FAF7F2;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.9}
+  .steps{counter-reset:s;margin:0;padding:0;list-style:none}
+  .steps li{position:relative;padding-inline-start:38px;margin-bottom:14px;font-size:14px;line-height:1.8}
+  .steps li::before{counter-increment:s;content:counter(s);position:absolute;inset-inline-start:0;top:0;
+    width:26px;height:26px;border-radius:9px;background:var(--brand-soft);color:var(--brand);
+    font-weight:700;font-size:13px;display:grid;place-items:center}
+  .note{display:flex;gap:10px;background:#FCF3E4;border:1px solid #F0DFC0;border-radius:14px;padding:12px 14px;
+    font-size:13px;color:#7A5B27;line-height:1.8;margin-bottom:14px}
+  .pill{display:inline-block;background:var(--brand-soft);color:var(--brand);font-weight:700;font-size:12px;
+    padding:3px 10px;border-radius:20px;margin-inline-start:6px}
+  .foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px}
+  .foot a{display:inline-flex;align-items:center;height:44px;padding:0 18px;border-radius:12px;font-weight:700;font-size:14px}
+  .foot .p{background:var(--brand);color:#fff}
+  .foot .o{border:1px solid var(--line2);background:#fff;color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="k">دليل سريع لصاحب المطعم</div>
+    <h1>نظام واحد… ونسختين: نسخة للمالك ونسخة للتشغيل</h1>
+    <p>الكاشير والموظفين بيشتغلوا على الطلبات والمنيو والدرج. وإنت لوحدك بتشوف التكلفة الحقيقية والربح الحقيقي، على نفس الموقع، وفي تاب مقفول برقم سري.</p>
+  </div>
+
+  <div class="two">
+    <div class="ed">
+      <h3>نسخة التشغيل</h3>
+      <div class="who">للكاشير والمدير والشفت</div>
+      <ul>
+        <li>طلبات وفواتير، وطباعة ٨٠ مم وA4</li>
+        <li>منيو وQR لكل طرابيزة</li>
+        <li>فتح وقفل الشفت وتسليم الدرج</li>
+        <li>وارد وصادر وتسوية المخزون</li>
+        <li>تقرير يومي بسيط</li>
+      </ul>
+    </div>
+    <div class="ed own">
+      <h3>نسخة المالك <span class="pill">مقفولة بـPIN</span></h3>
+      <div class="who">لك وحدك</div>
+      <ul>
+        <li>تكلفة الطبق الحقيقية (خام + هالك + نصيب الثابت)</li>
+        <li>صافي ربح اليوم ونقطة التعادل</li>
+        <li>مين بيكسب ومين بيخسر من الأطباق</li>
+        <li>تسجيل الهالك والتالف بسبب</li>
+        <li>المتوقع في الدرج مقابل اللي عدّيته</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>الأرقام بتتحسب إزاي</h2>
+    <p class="sub">كل رقم على الشاشة جاي من معادلة واحدة ثابتة — مفيش تقدير مخفي.</p>
+    <table>
+      <thead><tr><th>اللي بتشوفه</th><th>طريقة الحساب</th></tr></thead>
+      <tbody>
+        <tr><td>الخام</td><td>سعر خام الصنف × الكمية المباعة</td></tr>
+        <tr><td>الهالك التحضيري</td><td>نسبة % تحددها إنت × الخام</td></tr>
+        <tr><td>التكاليف الثابتة اليومية</td><td>عمالة + غاز وكهربا + مصاريف تانية</td></tr>
+        <tr><td>التكلفة الحقيقية</td><td>خام + هالك + ثابت + هالك مسجل</td></tr>
+        <tr><td>صافي الربح</td><td>الإيراد − التكلفة الحقيقية</td></tr>
+        <tr><td>نقطة التعادل</td><td>الثابت ÷ نسبة المساهمة (ولو مفيش مبيعات بتتحسب من منيو المكان)</td></tr>
+        <tr><td>المتوقع في الدرج</td><td>فلوس البداية + كاش الشفت − المصروف من الدرج</td></tr>
+        <tr><td>الفرق</td><td>اللي عدّيته − المتوقع (عجز أو زيادة)</td></tr>
+      </tbody>
+    </table>
+    <div class="sum" style="margin-top:14px">
+      <b>مثال:</b> مبيعات اليوم ١٬٠٠٠ ج.م · خام ٣٠٠ ج.م · هالك ٨٪ = ٢٤ ج.م · ثابت ٦٦٠ ج.م<br>
+      التكلفة الحقيقية = ٣٠٠ + ٢٤ + ٦٦٠ = <b>٩٨٤ ج.م</b> · صافي الربح = ١٬٠٠٠ − ٩٨٤ = <b>١٦ ج.م</b>
+    </div>
+    <div class="sum" style="margin-top:10px">
+      <b>مثال الدرج:</b> بداية ٥٠٠ + كاش ١٬٤٥٠ − مصروف ١٠٠ = متوقع <b>١٬٨٥٠ ج.م</b> · عدّيت ١٬٨٣٠ → <b>عجز ٢٠ ج.م</b>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>أول يوم ليك على النظام</h2>
+    <p class="sub">أربع خطوات وخلاص.</p>
+    <ol class="steps">
+      <li>ادخل بحساب المالك، وافتح تاب <b>المالك</b>، واختار <b>PIN</b> من ٤ لـ٦ أرقام. الرقم ده مش بيتشاف لحد تاني.</li>
+      <li>حط <b>التكاليف</b>: نسبة الهالك، العمالة في اليوم، الغاز والكهربا، ومصاريف تانية — وخام كل صنف من منيوك.</li>
+      <li>خلّي الكاشير يفتح <b>الشفت</b> بفلوس البداية، ويقفله بعد العدّ. الفرق بيظهر لوحده.</li>
+      <li>كل ما يحصل تالف أو ضياع، سجّله من <b>تسجيل هالك</b> — بيتخصم من ربح اليوم على طول.</li>
+    </ol>
+    <div class="note">
+      <div>لو صنف مالوش خام مسجّل، النظام بيحذّرك إن ربحه محسوب أعلى من الحقيقة — حط خامه وهو يظبط.</div>
+    </div>
+    <div class="note" style="background:#F4F9F7;border-color:#CFE0DA;color:#1F5E52">
+      <div>الموظف مش شايف تاب المالك أصلاً، ولو حاول يفتحه بيتحوّل لأول شاشة مسموح له بيها.</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <a class="p" href="login.html">دخول النظام</a>
+    <a class="o" href="https://wa.me/201212528029">كلّمنا على واتساب</a>
+  </div>
+</div>
+</body>
+</html>
