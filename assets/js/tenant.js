@@ -47,11 +47,32 @@
     };
   }
 
-  function publishState() { if (!isMenu) CLOUD.publishState(snapshot()); }
+  function publishState() { if (!isMenu) CLOUD.syncRows(snapshot()); }
   function schedulePublish() {
     if (isMenu || applying) return;
     clearTimeout(pubTimer);
     pubTimer = setTimeout(publishState, 1500);
+  }
+
+  function applyDoc(doc) {
+    if (!doc) return false;
+    applying = true;
+    try {
+      DB.update(function (db) {
+        if (doc.settings) Object.keys(doc.settings).forEach(function (k) { db.settings[k] = doc.settings[k]; });
+        if (doc.categories && doc.categories.length) db.categories = doc.categories;
+        if (doc.items) db.items = doc.items;
+        if (doc.users && doc.users.length) db.users = doc.users;
+        if (doc.orders) {
+          var byId = {};
+          db.orders.forEach(function (o) { byId[o.id] = 1; });
+          doc.orders.forEach(function (o) { if (!byId[o.id]) db.orders.push(o); });
+          db.orders.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+        }
+        if (typeof doc.seq === 'number') db.seq = Math.max(Number(db.seq) || 0, doc.seq);
+      });
+    } finally { applying = false; }
+    return true;
   }
 
   function applySnapshot(snap) {
@@ -191,6 +212,22 @@
       else if (e.k === 'hello' && !isMenu) { CLOUD.publishState(snapshot()); }
     });
     CLOUD.connect().then(function () {
+      return CLOUD.loadRows().then(function (doc) {
+        if (doc) { applyDoc(doc); flush(); }
+        var lastOrder = 0;
+        DB.get().orders.forEach(function (o) { lastOrder = Math.max(lastOrder, o.createdAt || 0); });
+        setInterval(function () {
+          if (document.hidden) return;
+          CLOUD.pullNewOrders(lastOrder + 1).then(function (list) {
+            if (!list || !list.length) return;
+            list.forEach(function (o) {
+              lastOrder = Math.max(lastOrder, o.createdAt || 0);
+              if (!DB.get().orders.some(function (x) { return x.id === o.id; })) applyOrderEvent(o);
+            });
+          });
+        }, 3000);
+      });
+    }).then(function () {
       CLOUD.hello(dev);              // لو الكاشير شغال هيرد بنسخة كاملة
       if (DB.get().users.length) setTimeout(flush, 250);   // بيانات محلية موجودة
       setTimeout(flush, 5000);       // لو مفيش نسخة محفوظة على القناة
@@ -213,7 +250,7 @@
     tenant: T,
     isReady: isReady,
     whenReady: whenReady,
-    publishOrder: function (order) { if (order) CLOUD.publishEvent({ k: 'order', order: order, dev: dev }); },
+    publishOrder: function (order) { if (order) CLOUD.insertOrder(order); },
     publishUpd: function (order) {
       if (order) CLOUD.publishEvent({ k: 'upd', id: order.id, status: order.status, payment: order.payment, closedAt: order.closedAt, dev: dev });
     },

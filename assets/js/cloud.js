@@ -109,6 +109,106 @@
       }).catch(function () { return true; });
     }
 
+
+    /* ---------- مزامنة على جداول علائقية ---------- */
+    function upsert(table, rows) {
+      if (!rows || !rows.length) return Promise.resolve(null);
+      return rest(table, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: rows
+      }).catch(function (e) { console.warn('upsert ' + table + ' failed', e.message); });
+    }
+
+    function del(table, ids) {
+      if (!ids || !ids.length) return Promise.resolve(null);
+      var list = ids.map(function (i) { return '"' + String(i).replace(/"/g, '') + '"'; }).join(',');
+      return rest(table + '?tenant_token=eq.' + encodeURIComponent(tenant) + '&id=not.in.(' + list + ')', { method: 'DELETE' })
+        .catch(function () { });
+    }
+
+    function iso(ms) { return ms ? new Date(ms).toISOString() : null; }
+
+    function mapOrder(o) {
+      return { id: o.id, tenant_token: tenant, no: o.no || null, table_no: o.table || null,
+        channel: o.channel || 'qr', status: o.status || 'new', items: o.items || [],
+        subtotal: Number(o.subtotal) || 0, service: Number(o.service) || 0, tax: Number(o.tax) || 0,
+        total: Number(o.total) || 0, payment: o.payment || null, note: o.note || '',
+        cashier: o.cashier || null, created_at: iso(o.createdAt || Date.now()),
+        closed_at: o.closedAt ? iso(o.closedAt) : null };
+    }
+
+    function insertOrder(o) { return upsert('orders', [mapOrder(o)]); }
+
+    function syncRows(doc) {
+      if (!tenant || !doc) return Promise.resolve(null);
+      var cats = (doc.categories || []).map(function (c, i) { return { id: c.id, tenant_token: tenant, name: c.name, sort: i }; });
+      var items = (doc.items || []).map(function (it, i) {
+        return { id: it.id, tenant_token: tenant, category_id: it.cat || null, name: it.name,
+          description: it.desc || '', price: Number(it.price) || 0, stock: Number(it.stock) || 0,
+          image: it.img || null, active: it.hidden ? false : true, sort: i };
+      });
+      var staff = (doc.users || []).map(function (u) {
+        return { id: u.id, tenant_token: tenant, username: u.username, name: u.name || '',
+          role: u.role || 'cashier', salt: u.salt || null, pass: u.pass || null, active: u.active !== false };
+      });
+      var orders = (doc.orders || []).slice(0, 120).map(mapOrder);
+      return publishState(doc)   // سجل التجربة + نسخة كاملة
+        .then(function () { return upsert('categories', cats); })
+        .then(function () { return del('categories', cats.map(function (c) { return c.id; })); })
+        .then(function () { return upsert('items', items); })
+        .then(function () { return del('items', items.map(function (i) { return i.id; })); })
+        .then(function () { return upsert('staff', staff); })
+        .then(function () { return upsert('orders', orders); });
+    }
+
+    function loadRows() {
+      if (!tenant) return Promise.resolve(null);
+      var q = '?tenant_token=eq.' + encodeURIComponent(tenant);
+      return Promise.all([
+        rest('pos_state' + q + '&select=doc&limit=1'),
+        rest('categories' + q + '&select=*&order=sort.asc'),
+        rest('items' + q + '&select=*&order=sort.asc'),
+        rest('staff' + q + '&select=*'),
+        rest('orders' + q + '&select=*&order=created_at.desc&limit=200')
+      ]).then(function (r) {
+        var st = (r[0] && r[0][0] && r[0][0].doc) || null;
+        if (!st) return null;
+        st.categories = (r[1] || []).map(function (c) { return { id: c.id, name: c.name }; });
+        st.items = (r[2] || []).map(function (i) {
+          return { id: i.id, cat: i.category_id || '', name: i.name, desc: i.description || '',
+            price: Number(i.price), stock: Number(i.stock), img: i.image || '', hidden: !i.active };
+        });
+        st.users = (r[3] || []).map(function (u) {
+          return { id: u.id, username: u.username, name: u.name, role: u.role, salt: u.salt, pass: u.pass, active: u.active };
+        });
+        st.orders = (r[4] || []).map(function (o) {
+          return { id: o.id, no: o.no, table: o.table_no, channel: o.channel, status: o.status,
+            items: o.items || [], subtotal: Number(o.subtotal), service: Number(o.service), tax: Number(o.tax),
+            total: Number(o.total), payment: o.payment, note: o.note, cashier: o.cashier,
+            createdAt: o.created_at ? new Date(o.created_at).getTime() : Date.now(),
+            closedAt: o.closed_at ? new Date(o.closed_at).getTime() : null };
+        });
+        return st;
+      }).catch(function (e) { console.warn('loadRows failed', e.message); return null; });
+    }
+
+    function pullNewOrders(sinceMs) {
+      if (!tenant) return Promise.resolve([]);
+      return rest('orders?tenant_token=eq.' + encodeURIComponent(tenant) +
+        '&created_at=gt.' + encodeURIComponent(new Date(sinceMs).toISOString()) +
+        '&order=created_at.asc&limit=30&select=*')
+        .then(function (rows) {
+          return (rows || []).map(function (o) {
+            return { id: o.id, no: o.no, table: o.table_no, channel: o.channel, status: o.status,
+              items: o.items || [], subtotal: Number(o.subtotal), service: Number(o.service), tax: Number(o.tax),
+              total: Number(o.total), payment: o.payment, note: o.note, cashier: o.cashier,
+              createdAt: o.created_at ? new Date(o.created_at).getTime() : Date.now(),
+              closedAt: o.closed_at ? new Date(o.closed_at).getTime() : null };
+          });
+        }).catch(function () { return []; });
+    }
+
     return {
       tenant: tenant,
       connect: connect,
@@ -116,6 +216,10 @@
       onEvent: function (fn) { eventHandlers.push(fn); },
       publishState: publishState,
       publishEvent: publishEvent,
+      syncRows: syncRows,
+      loadRows: loadRows,
+      pullNewOrders: pullNewOrders,
+      insertOrder: insertOrder,
       pullState: pullState,
       hello: function () { return publishEvent({ k: 'hello', ts: Date.now() }); },
       verify: function (obj, timeoutMs) {
@@ -146,6 +250,10 @@
     ready: function (fn) { main.connect().then(fn).catch(function () { fn(); }); },
     publishState: main.publishState,
     publishEvent: main.publishEvent,
+    syncRows: main.syncRows,
+    loadRows: main.loadRows,
+    pullNewOrders: main.pullNewOrders,
+    insertOrder: main.insertOrder,
     pullState: main.pullState,
     onState: main.onState,
     onEvent: main.onEvent,

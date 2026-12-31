@@ -253,6 +253,8 @@
   function publishAndVerify(tenant, snap) {
     var api = CLOUD.forTenant(tenant);
     return api.connect().then(function () {
+      return api.syncRows(snap);
+    }).then(function () {
       return api.verify(snap, 20000);
     }).catch(function (e) {
       throw new Error('مش قادر أحفظ بيانات المطعم، اتأكد من النت وجرّب تاني');
