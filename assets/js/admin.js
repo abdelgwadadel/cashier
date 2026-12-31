@@ -12,6 +12,19 @@
   }
 
   /* ================= التقارير ================= */
+  var lastServer = null;
+
+  function rpc(fn, body) {
+    return fetch(CLOUD.SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: {
+        'apikey': CLOUD.SB_KEY, 'Authorization': 'Bearer ' + CLOUD.SB_KEY,
+        'x-tenant-token': CLOUD.tenant, 'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    }).then(function (r) { if (!r.ok) throw new Error('rpc ' + r.status); return r.json(); });
+  }
+
   function reports(view) {
     reportRoot = view;
     view.innerHTML =
@@ -20,7 +33,8 @@
           '<button data-p="today" class="on">اليوم</button>' +
           '<button data-p="week">آخر 7 أيام</button>' +
           '<button data-p="month">الشهر</button>' +
-          '<button class="btn btn-outline btn-sm" id="printRep" style="margin-inline-start:auto">طباعة كشف</button>' +
+          '<button class="btn btn-outline btn-sm" id="csvRep" style="margin-inline-start:auto">تنزيل CSV</button>' +
+          '<button class="btn btn-outline btn-sm" id="printRep">طباعة كشف</button>' +
         '</div>' +
         '<div class="stats" id="rStats"></div>' +
         '<div class="cols">' +
@@ -31,17 +45,6 @@
         '</div>' +
         '<div class="card"><div class="card-head"><h3>الفواتير</h3><span id="repCount"></span></div>' +
           '<div class="card-body" style="overflow:auto"><table class="tbl" id="repTable"></table></div></div>' +
-        (window.Tenant && Tenant.enabled ?
-          '<div class="card" id="histCard"><div class="card-head"><h3>تقرير بفترة (من السيرفر)</h3><span>كل الفواتير المقفولة</span></div>' +
-            '<div class="card-body">' +
-              '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:14px">' +
-                '<div class="field" style="margin:0"><label>من</label><input type="date" id="hFrom"></div>' +
-                '<div class="field" style="margin:0"><label>إلى</label><input type="date" id="hTo"></div>' +
-                '<button class="btn btn-primary btn-sm" id="hGo">اعرض التقرير</button>' +
-                '<button class="btn btn-outline btn-sm" id="hCsv">تنزيل CSV</button>' +
-              '</div>' +
-              '<div id="hOut" style="font-size:13.5px;color:var(--ink2)">اختار الفترة واضغط اعرض.</div>' +
-            '</div></div>' : '') +
       '</div>';
     UI.$('pTabs').addEventListener('click', function (e) {
       var b = e.target.closest('[data-p]'); if (!b) return;
@@ -50,75 +53,27 @@
       reportsRefresh(DB.get());
     });
     UI.$('printRep').onclick = function () {
-      var r = fmtRange(), st = DB.stats(r.from, r.to);
-      Print.report(labelFor(), st.orders.slice(0, 200), st, DB.settings());
+      var st = lastServer;
+      if (!st) return UI.toast('استنى التقرير يحمّل');
+      Print.report(labelFor(), st.orders.slice(0, 200), {
+        sales: st.sales, count: st.count, avg: st.avg, cash: st.cash, visa: st.visa,
+        orders: st.orders, top: st.top.map(function (t) { return { name: t.name, qty: t.qty, revenue: t.revenue }; })
+      }, DB.settings());
     };
-    if (window.Tenant && Tenant.enabled) {
-      var today = new Date();
-      var iso = function (d) { return d.toISOString().slice(0, 10); };
-      UI.$('hFrom').value = iso(new Date(today.getTime() - 29 * 864e5));
-      UI.$('hTo').value = iso(today);
-      UI.$('hGo').onclick = function () { histReport(false); };
-      UI.$('hCsv').onclick = function () { histReport(true); };
-    }
+    UI.$('csvRep').onclick = function () {
+      var st = lastServer;
+      if (!st) return UI.toast('استنى التقرير يحمّل');
+      var rows = [['النوع', 'الاسم', 'الكمية', 'الإيراد']];
+      st.top.forEach(function (t) { rows.push(['صنف', t.name, t.qty, t.revenue]); });
+      st.daily.forEach(function (d) { rows.push(['يوم', d.day, d.orders, d.total]); });
+      var csv = rows.map(function (r) { return r.join(','); }).join('\n');
+      var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'report-' + period + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+      a.click();
+    };
     reportsRefresh(DB.get());
-  }
-
-  /* تقرير تاريخي من السيرفر (SQL) */
-  var histRows = [];
-  function histReport(asCsv) {
-    var from = UI.$('hFrom').value, to = UI.$('hTo').value;
-    if (!from || !to) return UI.toast('اختار التاريخين');
-    var out = UI.$('hOut');
-    out.innerHTML = 'بنجيب البيانات...';
-    var pFrom = new Date(from + 'T00:00:00').toISOString();
-    var pTo = new Date(new Date(to + 'T00:00:00').getTime() + 864e5).toISOString();
-    function rpc(fn, body) {
-      return fetch(CLOUD.SB_URL + '/rest/v1/rpc/' + fn, {
-        method: 'POST',
-        headers: { apikey: CLOUD.SB_KEY, Authorization: 'Bearer ' + CLOUD.SB_KEY,
-          'x-tenant-token': CLOUD.tenant, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      }).then(function (r) { return r.json(); });
-    }
-    Promise.all([
-      rpc('report_sales', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo }),
-      rpc('report_top_items', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo, p_limit: 20 }),
-      rpc('report_daily', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo })
-    ]).then(function (res) {
-      var s = res[0] || {}, top = res[1] || [], daily = res[2] || [];
-      histRows = top;
-      if (asCsv) {
-        var csv = 'الصنف,الكمية,الإيراد\n' + top.map(function (t) { return [t.name, t.qty, t.revenue].join(','); }).join('\n');
-        var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); a.download = 'report-' + from + '_' + to + '.csv'; a.click();
-        return;
-      }
-      out.innerHTML =
-        '<div class="stats" style="margin-bottom:14px">' +
-          stat('إجمالي المبيعات', DB.price(s.total || 0), (s.orders || 0) + ' فاتورة') +
-          stat('متوسط الفاتورة', DB.price(s.avg || 0), 'على الفواتير المقفولة') +
-          stat('كاش', DB.price(s.cash || 0), s.total ? Math.round(s.cash / s.total * 100) + '% من المبيعات' : '-') +
-          stat('فيزا', DB.price(s.visa || 0), s.total ? Math.round(s.visa / s.total * 100) + '% من المبيعات' : '-') +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" id="histCols">' +
-          '<div><b style="display:block;margin-bottom:8px">أفضل الأصناف</b>' +
-            '<table class="tbl"><thead><tr><th>الصنف</th><th>الكمية</th><th>الإيراد</th></tr></thead><tbody>' +
-            (top.length ? top.map(function (t) {
-              return '<tr><td>' + UI.esc(t.name || '') + '</td><td>' + t.qty + '</td><td>' + DB.price(t.revenue) + '</td></tr>';
-            }).join('') : '<tr><td colspan="3">مفيش بيانات في الفترة دي</td></tr>') +
-            '</tbody></table></div>' +
-          '<div><b style="display:block;margin-bottom:8px">مبيعات يوم بيوم</b>' +
-            '<table class="tbl"><thead><tr><th>اليوم</th><th>فواتير</th><th>إجمالي</th></tr></thead><tbody>' +
-            (daily.length ? daily.map(function (d) {
-              return '<tr><td>' + d.day + '</td><td>' + d.orders + '</td><td>' + DB.price(d.total) + '</td></tr>';
-            }).join('') : '<tr><td colspan="3">مفيش بيانات</td></tr>') +
-            '</tbody></table></div>' +
-        '</div>';
-    }).catch(function (e) {
-      out.innerHTML = '<div class="err show">مش قادر أجيب التقرير: ' + (e.message || e) + '</div>';
-    });
   }
 
   function labelFor() {
@@ -127,19 +82,104 @@
 
   function reportsRefresh(db) {
     if (!reportRoot || !UI.$('rStats')) return;
+    if (window.Tenant && Tenant.enabled) { serverReport(); return; }
+    localReport();
+  }
+
+  /* كل الأرقام بتيجي من قاعدة البيانات */
+  function serverReport() {
+    var r = fmtRange();
+    var pFrom = new Date(r.from).toISOString();
+    var pTo = new Date(r.to + 1000).toISOString();
+    var q = '?tenant_token=eq.' + encodeURIComponent(CLOUD.tenant) +
+      '&status=eq.closed&created_at=gte.' + encodeURIComponent(pFrom) +
+      '&created_at=lt.' + encodeURIComponent(pTo) + '&order=created_at.desc&limit=60&select=*';
+    var tok = { apikey: CLOUD.SB_KEY, Authorization: 'Bearer ' + CLOUD.SB_KEY, 'x-tenant-token': CLOUD.tenant };
+    Promise.all([
+      rpc('report_sales', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo }),
+      rpc('report_top_items', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo, p_limit: 20 }),
+      rpc('report_daily', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo }),
+      rpc('report_hourly', { p_token: CLOUD.tenant, p_from: pFrom, p_to: pTo }),
+      fetch(CLOUD.SB_URL + '/rest/v1/orders' + q, { headers: tok }).then(function (x) { return x.json(); })
+    ]).then(function (res) {
+      if (!reportRoot || !UI.$('rStats')) return;
+      var s = res[0] || {}, top = res[1] || [], daily = res[2] || [], hourly = res[3] || [];
+      var orders = (res[4] || []).map(function (o) {
+        return { id: o.id, no: o.no, table: o.table_no, channel: o.channel, status: o.status,
+          total: Number(o.total), payment: o.payment, cashier: o.cashier,
+          closedAt: o.closed_at ? new Date(o.closed_at).getTime() : (o.created_at ? new Date(o.created_at).getTime() : Date.now()) };
+      });
+      lastServer = { sales: Number(s.total) || 0, count: Number(s.orders) || 0, avg: Number(s.avg) || 0,
+        cash: Number(s.cash) || 0, visa: Number(s.visa) || 0, top: top, daily: daily, hourly: hourly, orders: orders };
+
+      UI.$('rStats').innerHTML =
+        stat('إجمالي المبيعات', DB.price(lastServer.sales), lastServer.count + ' فاتورة') +
+        stat('متوسط الفاتورة', DB.price(lastServer.avg), 'على الفواتير المقفولة') +
+        stat('كاش', DB.price(lastServer.cash), lastServer.sales ? Math.round(lastServer.cash / lastServer.sales * 100) + '% من المبيعات' : '-') +
+        stat('فيزا', DB.price(lastServer.visa), lastServer.sales ? Math.round(lastServer.visa / lastServer.sales * 100) + '% من المبيعات' : '-');
+
+      /* رسم بياني */
+      var buckets = [], maxV = 1;
+      if (period === 'today') {
+        var endH = Math.max(14, new Date().getHours());
+        var byH = {};
+        hourly.forEach(function (h) { byH[h.hour] = Number(h.total) || 0; });
+        for (var hh = 8; hh <= endH; hh++) { var v = byH[hh] || 0; maxV = Math.max(maxV, v); buckets.push({ label: String(hh), v: v }); }
+        UI.$('chartTitle').textContent = 'المبيعات بالساعة';
+      } else {
+        var byD = {};
+        daily.forEach(function (d) { byD[String(d.day)] = Number(d.total) || 0; });
+        var n = period === 'week' ? 7 : new Date().getDate();
+        for (var i = n - 1; i >= 0; i--) {
+          var d2 = new Date(); d2.setDate(d2.getDate() - i);
+          var key = d2.getFullYear() + '-' + ('0' + (d2.getMonth() + 1)).slice(-2) + '-' + ('0' + d2.getDate()).slice(-2);
+          var v2 = byD[key] || 0; maxV = Math.max(maxV, v2);
+          buckets.push({ label: d2.getDate() + '/' + (d2.getMonth() + 1), v: v2 });
+        }
+        UI.$('chartTitle').textContent = 'المبيعات بالأيام';
+      }
+      UI.$('chart').innerHTML = buckets.map(function (b) {
+        var h2 = Math.max(4, Math.round(b.v / maxV * 118));
+        return '<div class="bar"><div class="bar-val">' + (b.v ? DB.money(b.v) : '') + '</div>' +
+          '<div class="bar-fill" style="height:' + h2 + 'px"></div><div class="bar-lbl">' + b.label + '</div></div>';
+      }).join('');
+      UI.$('chartSum').textContent = DB.price(lastServer.sales);
+
+      var t7 = top.slice(0, 7), maxQ = t7.length ? Number(t7[0].qty) : 1;
+      UI.$('rank').innerHTML = t7.length ? t7.map(function (t, i2) {
+        return '<div class="rank-row"><div class="rank-i">' + (i2 + 1) + '</div><div class="rank-name">' + UI.esc(t.name || '') + '</div>' +
+          '<div class="rank-qty">' + t.qty + ' ×</div><div class="rank-bar"><i style="width:' + Math.round(Number(t.qty) / maxQ * 100) + '%"></i></div></div>';
+      }).join('') : '<div class="empty" style="padding:20px">مفيش مبيعات في الفترة دي</div>';
+
+      UI.$('repCount').textContent = lastServer.count + ' فاتورة';
+      UI.$('repTable').innerHTML = '<thead><tr><th>طلب</th><th class="hide-sm">التاريخ</th><th>الطرابيزة</th><th class="hide-sm">الدفع</th><th class="hide-sm">الكاشير</th><th>الإجمالي</th></tr></thead><tbody>' +
+        (orders.slice(0, 30).map(function (o) {
+          return '<tr><td>' + DB.orderNo(o.no) + '</td><td class="hide-sm">' + DB.dateStr(o.closedAt) + ' ' + DB.time(o.closedAt) + '</td>' +
+            '<td>' + (o.table ? 'طرابيزة ' + o.table : 'تيك أواي') + '</td>' +
+            '<td class="hide-sm">' + (o.payment === 'visa' ? 'فيزا' : 'كاش') + '</td>' +
+            '<td class="hide-sm">' + UI.esc(o.cashier || '-') + '</td>' +
+            '<td style="font-weight:700">' + DB.money(o.total) + '</td></tr>';
+        }).join('') || '<tr><td colspan="6" class="empty">مفيش فواتير</td></tr>') + '</tbody>';
+    }).catch(function (e) {
+      if (UI.$('rStats')) UI.$('rStats').innerHTML = '<div class="err show" style="grid-column:1/-1">مش قادر أجيب التقرير: ' + (e.message || e) + '</div>';
+    });
+  }
+
+  /* الوضع المحلي (بدون حساب مطعم) */
+  function localReport() {
     var r = fmtRange(), st = DB.stats(r.from, r.to);
+    lastServer = { sales: st.sales, count: st.count, avg: st.avg, cash: st.cash, visa: st.visa,
+      top: st.top, daily: [], hourly: [], orders: st.orders };
     UI.$('rStats').innerHTML =
       stat('إجمالي المبيعات', DB.price(st.sales), st.count + ' فاتورة') +
       stat('متوسط الفاتورة', DB.price(st.avg), 'على الفواتير المدفوعة') +
       stat('كاش', DB.price(st.cash), st.sales ? Math.round(st.cash / st.sales * 100) + '% من المبيعات' : '-') +
       stat('فيزا', DB.price(st.visa), st.sales ? Math.round(st.visa / st.sales * 100) + '% من المبيعات' : '-');
-
-    /* رسم بياني */
     var buckets = [], maxV = 1;
     if (period === 'today') {
       var endH = Math.max(14, new Date().getHours());
       for (var h = 8; h <= endH; h++) {
-        var v = st.orders.filter(function (o) { var hh = new Date(o.closedAt).getHours(); return hh === h; })
+        var v = st.orders.filter(function (o) { return new Date(o.closedAt).getHours() === h; })
           .reduce(function (s, o) { return s + o.total; }, 0);
         maxV = Math.max(maxV, v); buckets.push({ label: h + '', v: v });
       }
@@ -161,13 +201,11 @@
         '<div class="bar-fill" style="height:' + h + 'px"></div><div class="bar-lbl">' + b.label + '</div></div>';
     }).join('');
     UI.$('chartSum').textContent = DB.price(st.sales);
-
     var top = st.top.slice(0, 7), maxQ = top.length ? top[0].qty : 1;
     UI.$('rank').innerHTML = top.length ? top.map(function (t, i) {
       return '<div class="rank-row"><div class="rank-i">' + (i + 1) + '</div><div class="rank-name">' + UI.esc(t.name) + '</div>' +
         '<div class="rank-qty">' + t.qty + ' ×</div><div class="rank-bar"><i style="width:' + Math.round(t.qty / maxQ * 100) + '%"></i></div></div>';
     }).join('') : '<div class="empty" style="padding:20px">مفيش مبيعات في الفترة دي</div>';
-
     UI.$('repCount').textContent = st.count + ' فاتورة';
     UI.$('repTable').innerHTML = '<thead><tr><th>طلب</th><th class="hide-sm">التاريخ</th><th>الطرابيزة</th><th class="hide-sm">الدفع</th><th class="hide-sm">الكاشير</th><th>الإجمالي</th></tr></thead><tbody>' +
       (st.orders.slice(0, 30).map(function (o) {
